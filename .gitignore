@@ -1,0 +1,71 @@
+# Build trees and downloaded dependencies
+/build*/
+/cmake-build*/
+/deps/
+/out/
+/CMakeUserPresets.json
+/compile_commands.json
+# Original game data, research evidence and personal saves (local only)
+/INS/
+/research/
+/res/
+/rld/
+/translation/
+/userdata/
+/OpenExhibitBackups/
+*.gyu
+*.rld
+*.dlt
+# Generated binaries and temporary output
+*.exe
+*.dll
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.ilk
+*.log
+/tmp_*
+/*.wav
+/*.bmp
+# Editor and agent state
+/.workbuddy-ai/
+/.codex/
+/.vs/
+/.vscode/*
+!/.vscode/tasks.json
+!/.vscode/settings.json
+!/.vscode/extensions.json
+.idea/
+__pycache__/
+*.py[cod]
+Thumbs.db
+.DS_Store
+
+# Android local build state
+/android/.gradle/
+/android/.kotlin/
+/android/app/.cxx/
+/android/app/build/
+/android/build/
+/android/local.properties
+*.apk
+*.keystore
+
+# Publication excludes local outputs, private keys, and editor backups.
+/artifacts/
+*.bak
+*.orig
+*.rej
+*.tmp
+*.vsix
+*.pem
+*.key
+*.jks
+*.ks
+*.psd
+*.psb
+*.dmp
+# Gradle wrapper JAR is source infrastructure, not an engine artifact.
+!android/gradle/wrapper/gradle-wrapper.jar

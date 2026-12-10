@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86">
+<title>OpenEXhibit Android flax flower</title>
+<defs>
+ <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#23566b"/><stop offset="1" stop-color="#11243c"/></linearGradient>
+ <linearGradient id="petal" x1="0" y1="0" x2="0.25" y2="1"><stop stop-color="#b9d8ff"/><stop offset="0.55" stop-color="#8dacf3"/><stop offset="1" stop-color="#627fd2"/></linearGradient>
+</defs>
+<rect width="86" height="86" fill="url(#base)"/>
+<g transform="translate(43 43) scale(1.23) translate(-43 -39)">
+<g transform="rotate(0 43 39)"><path d="M43 40 C36 39 28 31 29 23 C30 16 36 11 43 12 C51 11 57 17 57 24 C57 31 50 38 43 40Z" fill="url(#petal)" stroke="#c2d9ff" stroke-opacity=".35" stroke-width=".5"/><path d="M43 37C40 30 39 23 40 17M43 37C46 30 49 24 50 20" fill="none" stroke="#e2ecff" stroke-opacity=".32" stroke-width=".6"/></g>
+<g transform="rotate(72 43 39)"><path d="M43 40 C36 39 28 31 29 23 C30 16 36 11 43 12 C51 11 57 17 57 24 C57 31 50 38 43 40Z" fill="url(#petal)" stroke="#c2d9ff" stroke-opacity=".35" stroke-width=".5"/><path d="M43 37C40 30 39 23 40 17M43 37C46 30 49 24 50 20" fill="none" stroke="#e2ecff" stroke-opacity=".32" stroke-width=".6"/></g>
+<g transform="rotate(144 43 39)"><path d="M43 40 C36 39 28 31 29 23 C30 16 36 11 43 12 C51 11 57 17 57 24 C57 31 50 38 43 40Z" fill="url(#petal)" stroke="#c2d9ff" stroke-opacity=".35" stroke-width=".5"/><path d="M43 37C40 30 39 23 40 17M43 37C46 30 49 24 50 20" fill="none" stroke="#e2ecff" stroke-opacity=".32" stroke-width=".6"/></g>
+<g transform="rotate(216 43 39)"><path d="M43 40 C36 39 28 31 29 23 C30 16 36 11 43 12 C51 11 57 17 57 24 C57 31 50 38 43 40Z" fill="url(#petal)" stroke="#c2d9ff" stroke-opacity=".35" stroke-width=".5"/><path d="M43 37C40 30 39 23 40 17M43 37C46 30 49 24 50 20" fill="none" stroke="#e2ecff" stroke-opacity=".32" stroke-width=".6"/></g>
+<g transform="rotate(288 43 39)"><path d="M43 40 C36 39 28 31 29 23 C30 16 36 11 43 12 C51 11 57 17 57 24 C57 31 50 38 43 40Z" fill="url(#petal)" stroke="#c2d9ff" stroke-opacity=".35" stroke-width=".5"/><path d="M43 37C40 30 39 23 40 17M43 37C46 30 49 24 50 20" fill="none" stroke="#e2ecff" stroke-opacity=".32" stroke-width=".6"/></g>
+<circle cx="43" cy="39" r="4.3" fill="#f2d579"/><circle cx="43" cy="39" r="2" fill="#e9b75a"/>
+<circle cx="46.700" cy="39.000" r=".65" fill="#fff0ad"/>
+<circle cx="45.993" cy="41.175" r=".65" fill="#fff0ad"/>
+<circle cx="44.143" cy="42.519" r=".65" fill="#fff0ad"/>
+<circle cx="41.857" cy="42.519" r=".65" fill="#fff0ad"/>
+<circle cx="40.007" cy="41.175" r=".65" fill="#fff0ad"/>
+<circle cx="39.300" cy="39.000" r=".65" fill="#fff0ad"/>
+<circle cx="40.007" cy="36.825" r=".65" fill="#fff0ad"/>
+<circle cx="41.857" cy="35.481" r=".65" fill="#fff0ad"/>
+<circle cx="44.143" cy="35.481" r=".65" fill="#fff0ad"/>
+<circle cx="45.993" cy="36.825" r=".65" fill="#fff0ad"/>
+</g>
+
+</svg>

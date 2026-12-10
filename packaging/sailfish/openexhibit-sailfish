@@ -1,0 +1,6 @@
+#!/bin/sh
+# Game resources are separate from the engine RPM.
+game="${OPENEXHIBIT_GAME_DIR:-$HOME/Games/Clear}"
+data="${XDG_DATA_HOME:-$HOME/.local/share}/openexhibit/Clear"
+mkdir -p "$data" || exit 1
+exec /usr/bin/OpenEXhibit --game "$game" --user-data "$data" "$@" >>"$data/engine.log" 2>&1

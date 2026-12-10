@@ -1,0 +1,2606 @@
+{
+  "schema_version": 1,
+  "profile": "Clear 2007; version-specific SDK 2011 differences are explicit",
+  "opcodes": [
+    {
+      "code": "00",
+      "name": "Empty instruction (NOP in OpenEXhibit)",
+      "category": "Control and text",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "05",
+      "name": "Block boundary, condition, checkpoint and scene title",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteCheckCondition",
+        "LocalHolder::setReg",
+        "UxAdvSystem::treg",
+        "blockEntry",
+        "liteRuntimeError"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              5
+            ]
+          ]
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              4,
+              2
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 1,
+          "csv_sections": [
+            [
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "06",
+      "name": "Assignment/operation on story register R",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteSetReg"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              6
+            ]
+          ]
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              5,
+              2
+            ]
+          ]
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              5,
+              1,
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "07",
+      "name": "Arithmetic evaluation in R/S",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteCalcReg"
+      ],
+      "forms": []
+    },
+    {
+      "code": "08",
+      "name": "Assignment/operation on system register S",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteSetReg"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "0A",
+      "name": "Assignment to text register T",
+      "category": "Control and text",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "liteSetReg"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "0B",
+      "name": "ExHIBIT system command with CSV subcommands",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "cmdExHIBIT"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              5
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              6
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              10
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              8
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              11
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              7
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "0C",
+      "name": "Autosave",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "UxAdvSystem::reg",
+        "UxAdvSystem::autoSave"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "0D",
+      "name": "Delay",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "UxAdvSystem::wait"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "11",
+      "name": "Switch scenario / exit",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "blockEntry",
+        "liteLoad",
+        "LocalHolder::setReg",
+        "UxAdvSystem::treg",
+        "liteRuntimeError",
+        "liteCheckCondition"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 2,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "12",
+      "name": "Show/hide the message window",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "cmdFrameView"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "13",
+      "name": "Message control visibility/availability",
+      "category": "Control and text",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "cmdCtrlView"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "14",
+      "name": "Conditional jump to a block/label",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteCheckCondition",
+        "liteRuntimeError"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 1,
+          "strings": 1,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 0,
+          "ints": 16,
+          "strings": 5,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "15",
+      "name": "Answer selection",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "cmdQuestion"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 12,
+          "strings": 10,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "16",
+      "name": "Conditional subroutine call",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteCheckCondition"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 16,
+          "strings": 5,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "17",
+      "name": "Conditional subroutine return",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [
+        "liteCheckCondition",
+        "liteRuntimeError",
+        "UxAdvSystem::removeBillboard"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 16,
+          "strings": 5,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "18",
+      "name": "End scenario execution",
+      "category": "Control and text",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [],
+      "forms": []
+    },
+    {
+      "code": "1C",
+      "name": "Dialogue, voice and read tracking",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "cmdMessage"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 12,
+          "strings": 2,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 0,
+          "ints": 7,
+          "strings": 2,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 2,
+          "ints": 12,
+          "strings": 2,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "1D",
+      "name": "Print-manager newline/return",
+      "category": "Control and text",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "RetouchPrintManager::ret"
+      ],
+      "forms": []
+    },
+    {
+      "code": "1E",
+      "name": "Clear text with optional fade",
+      "category": "Control and text",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "RetouchPrintManager::clear"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "20",
+      "name": "Set up a group of characters",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "cmdEnterCharacters"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              32
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "21",
+      "name": "Remove multiple characters",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "cmdLeaveCharacters"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 5,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "22",
+      "name": "Prepare character movement",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "RetouchCharacterManager::chara",
+        "UxAdvSystem::prepareMoveCharacters"
+      ],
+      "forms": []
+    },
+    {
+      "code": "23",
+      "name": "Start prepared character movements",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "cmdExecMoveCharacters"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 17,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "24",
+      "name": "Wait for/interrupt group movement",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "UxAdvSystem::exitMoveCharacters"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "25",
+      "name": "Character entry / pose change",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "cmdEnterCharacter"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 11,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "26",
+      "name": "Character exit",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "RetouchCharacterManager::chara",
+        "RetouchAdvCharacter::leave"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "27",
+      "name": "Character movement by slot/coordinates",
+      "category": "Characters",
+      "implementation": "Implemented",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "cmdMoveCharacter"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 8,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "28",
+      "name": "Config definition",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefConfig"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              22,
+              147,
+              42,
+              438,
+              36
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "29",
+      "name": "Ordinary Save GUI definition",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefSave"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              57
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "2A",
+      "name": "Ordinary Load GUI definition",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefLoad"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              57
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "2B",
+      "name": "Message history definition",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefLog"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              34
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "2C",
+      "name": "Shared GUI control/notification definition",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefCtrl"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              9
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "2D",
+      "name": "Resource preloading",
+      "category": "Definitions",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPreCache"
+      ],
+      "forms": []
+    },
+    {
+      "code": "2E",
+      "name": "Choice appearance definition",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "defSelect"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              19
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "2F",
+      "name": "Subroutine label in OpenEXhibit",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_control.cpp",
+      "original_functions": [],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "30",
+      "name": "Character creation (createCharacter)",
+      "category": "Definitions",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_characters.cpp",
+      "original_functions": [
+        "createCharacter"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              14
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "31",
+      "name": "Character pose/face definition",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "defCharacter"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              357
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "32",
+      "name": "Play music",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "UxAdvSystem::playMusic"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 6,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "33",
+      "name": "Stop/fade out music",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "cmdStopMusic"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "34",
+      "name": "Play looping ambience",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "UxAdvSystem::playEnv"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 4,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "35",
+      "name": "Stop ambience",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "UxAdvSystem::stopEnv"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "36",
+      "name": "Play a looping sound effect",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "UxAdvSystem::playLoopEffect"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 4,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "37",
+      "name": "Stop a looping effect",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "UxAdvSystem::stopLoopEffect"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "38",
+      "name": "One-shot effect (cmdPlaySE true)",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "cmdPlaySE"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 5,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "39",
+      "name": "End an effect / special voice variant",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "UxAdvSystem::waitVoice",
+        "UxAdvSystem::stopVoice",
+        "UxAdvSystem::volume",
+        "UxAdvSystem::leaveEffect"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 3,
+          "strings": 0,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "3A",
+      "name": "Play SE/voice (cmdPlaySE false)",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "cmdPlaySE"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 5,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "3B",
+      "name": "Change channel volume",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "cmdSetVolume"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 6,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "3C",
+      "name": "Wait for a volume fade (cmdWaitFadeVolume)",
+      "category": "Audio and utility commands",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "cmdWaitFadeVolume"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "3D",
+      "name": "Create an integer database",
+      "category": "Audio and utility commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCreateDbInt"
+      ],
+      "forms": []
+    },
+    {
+      "code": "3E",
+      "name": "Read an integer from a database",
+      "category": "Audio and utility commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdGetDbInt"
+      ],
+      "forms": []
+    },
+    {
+      "code": "3F",
+      "name": "Write an integer to a database",
+      "category": "Audio and utility commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdSetDbInt"
+      ],
+      "forms": []
+    },
+    {
+      "code": "40",
+      "name": "Textbox button and popup definition",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefCtrl2"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              73
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "41",
+      "name": "User dialog",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "cmdUserDialog"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 4,
+          "strings": 0,
+          "csv_sections": []
+        }
+      ]
+    },
+    {
+      "code": "42",
+      "name": "Dialog window definition",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "defDialog"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              26
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "43",
+      "name": "Help definition",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefHelp"
+      ],
+      "forms": []
+    },
+    {
+      "code": "44",
+      "name": "Debug message",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "liteDebugMessage"
+      ],
+      "forms": []
+    },
+    {
+      "code": "45",
+      "name": "Debug register view",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDbgRegView"
+      ],
+      "forms": []
+    },
+    {
+      "code": "46",
+      "name": "Engine environment definition",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_audio.cpp",
+      "original_functions": [
+        "defEnv"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              21
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "47",
+      "name": "Debug settings definition",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "cmdDefDebug",
+        "UxAdvSystem::sreg",
+        "RetouchResManager::getSregNumber"
+      ],
+      "forms": [
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              22
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "48",
+      "name": "Select a message window style",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_text.cpp",
+      "original_functions": [
+        "messageFrame",
+        "LocalHolder::setReg",
+        "UxAdvSystem::getMessageStyle"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "49",
+      "name": "Message area and font definition",
+      "category": "Dialogs, GUI and styles",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "defMessageArea"
+      ],
+      "forms": [
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              40
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              37
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "4A",
+      "name": "Background change with transition/mask/viewport",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdDraw"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 16,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "4B",
+      "name": "Draw into a layer surface (cmdDrawLayer)",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdDrawLayer"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 18,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "4C",
+      "name": "Two-stage zoom with background replacement",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdDrawZoom"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              30
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              21
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "4E",
+      "name": "Event/scene fade-out",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdFadeOutEvent"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 5,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "4F",
+      "name": "Enter scene backup (enterBackup)",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::enterBackup"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "50",
+      "name": "Clip/scale the background area and wait",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::clip"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 8,
+          "strings": 0,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 0,
+          "ints": 5,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "51",
+      "name": "Asynchronous background clip/zoom",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::enterClip"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 8,
+          "strings": 0,
+          "csv_sections": null
+        },
+        {
+          "parameter_version": 0,
+          "ints": 7,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "52",
+      "name": "Finish/interrupt clipping",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::leaveClip"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 10,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "53",
+      "name": "Release clipping / reset the viewport",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::releaseClip"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "54",
+      "name": "Start a Handycam effect",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdEnterHandycam"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              17
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "55",
+      "name": "Finish Handycam",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdLeaveHandycam"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "56",
+      "name": "Control Handycam",
+      "category": "Graphics and camera",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdCtrlHandycam"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              6
+            ]
+          ]
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              20
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "57",
+      "name": "Enable blur",
+      "category": "Layers and interface",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdEnterBlur"
+      ],
+      "forms": []
+    },
+    {
+      "code": "58",
+      "name": "Finish blur",
+      "category": "Layers and interface",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLeaveBlur"
+      ],
+      "forms": []
+    },
+    {
+      "code": "5A",
+      "name": "Control a GUI choice item",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_gui.cpp",
+      "original_functions": [
+        "cmdCtrlSelectItem"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              4
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "5B",
+      "name": "Prepare a GUI choice button/item",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_gui.cpp",
+      "original_functions": [
+        "cmdPrepareSelectItem"
+      ],
+      "forms": [
+        {
+          "parameter_version": 3,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              27
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "5C",
+      "name": "Start an interactive GUI menu",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_gui.cpp",
+      "original_functions": [
+        "cmdExecSelectItem"
+      ],
+      "forms": [
+        {
+          "parameter_version": 2,
+          "ints": 10,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "5D",
+      "name": "Finish an interactive GUI menu",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_gui.cpp",
+      "original_functions": [
+        "cmdExitSelectItem"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "5E",
+      "name": "Create a billboard: image/color/container",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdBillboard"
+      ],
+      "forms": [
+        {
+          "parameter_version": 4,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              39
+            ]
+          ]
+        },
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              35
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "5F",
+      "name": "Delete a billboard",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdRemoveBillboard"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": []
+        }
+      ]
+    },
+    {
+      "code": "61",
+      "name": "Still: capture layers in the original engine",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdLid2lid",
+        "UxAdvSystem::still"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 6,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "62",
+      "name": "Enable Still for layers",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdLid2lid",
+        "UxAdvSystem::enterStill"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 6,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "63",
+      "name": "Finish Still",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::leaveStill"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 3,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "64",
+      "name": "Start layer movement / a tween sequence",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdEnterMove"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              14
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              28
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "65",
+      "name": "Wait for/interrupt a movement sequence",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAsyncSubsystem::tmExitMove"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "66",
+      "name": "Start layer Blink",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdEnterBlink"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "67",
+      "name": "Finish layer Blink",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdLeaveBlink"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "69",
+      "name": "Group layer fade",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdEnterFade"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              34
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "6A",
+      "name": "Wait for/finish a fade",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdLeaveFade"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 3,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "6B",
+      "name": "Key definitions",
+      "category": "Layers and interface",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "cmdDefKey"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              48
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "6E",
+      "name": "Billboard animation",
+      "category": "Layers and interface",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLid2lid",
+        "UxAdvSystem::billboardAnimation"
+      ],
+      "forms": []
+    },
+    {
+      "code": "70",
+      "name": "Blocking video playback",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_video.cpp",
+      "original_functions": [
+        "cmdPlayVideo"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 8,
+          "strings": 1,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "71",
+      "name": "Start a movie asynchronously",
+      "category": "Animation",
+      "implementation": "Approximation",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_video.cpp",
+      "original_functions": [
+        "cmdEnterMovie"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 8,
+          "strings": 1,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "72",
+      "name": "Finish/wait for a movie",
+      "category": "Animation",
+      "implementation": "Approximation",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_video.cpp",
+      "original_functions": [
+        "UxAdvSystem::leaveMovie"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "73",
+      "name": "View animation (cmdViewAnimation)",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "cmdViewAnimation"
+      ],
+      "forms": [
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              15
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "74",
+      "name": "Start DLT animation in a slot/layer",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "cmdEnterAnimation"
+      ],
+      "forms": [
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              14
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "75",
+      "name": "Finish DLT animation",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAdvSystem::exitAnimation"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 3,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "76",
+      "name": "Initialize animation",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "cmdLid2lid",
+        "UxAdvSystem::initAnimation"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 9,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "77",
+      "name": "Execute prepared animation",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAdvSystem::execAnimation"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 4,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "78",
+      "name": "Finish animation (shared branch with 0x75)",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAdvSystem::exitAnimation"
+      ],
+      "forms": []
+    },
+    {
+      "code": "79",
+      "name": "Prepare an animation sequence",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAdvSystem::prepareAnimations"
+      ],
+      "forms": []
+    },
+    {
+      "code": "7A",
+      "name": "Finish looping animation",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAdvSystem::exitLoopAnimation"
+      ],
+      "forms": []
+    },
+    {
+      "code": "7B",
+      "name": "Append to an animation sequence",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAdvSystem::appendAnimations"
+      ],
+      "forms": []
+    },
+    {
+      "code": "7D",
+      "name": "Change Delta animation speed",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAsyncSubsystem::tmSpeedDelta"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 3,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "7E",
+      "name": "Pause Delta animation",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAsyncSubsystem::tmPauseDelta"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "7F",
+      "name": "Resume Delta animation",
+      "category": "Animation",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_animation.cpp",
+      "original_functions": [
+        "UxAsyncSubsystem::tmRestartDelta"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "80",
+      "name": "Initialize a Weather effect",
+      "category": "Audio and video",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::initWeather"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 1,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "81",
+      "name": "Prepare Weather / a scrolling image",
+      "category": "Audio and video",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdPrepareWeather"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              13
+            ]
+          ]
+        },
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              12
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "code": "82",
+      "name": "Start Weather",
+      "category": "Audio and video",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::execWeather"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "83",
+      "name": "Finish Weather",
+      "category": "Audio and video",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "UxAdvSystem::exitWeather"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "88",
+      "name": "Camera/scene shake",
+      "category": "Audio and video",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdQuake"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 15,
+          "strings": 0,
+          "csv_sections": null
+        }
+      ]
+    },
+    {
+      "code": "8B",
+      "name": "Layer input control",
+      "category": "Audio and video",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_gui.cpp",
+      "original_functions": [
+        "cmdInputLayerControl"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 4,
+          "strings": 0,
+          "csv_sections": []
+        }
+      ]
+    },
+    {
+      "code": "8C",
+      "name": "End scenario (shared branch with 0x18)",
+      "category": "Audio and video",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [],
+      "forms": []
+    },
+    {
+      "code": "8D",
+      "name": "Initialize a Fire effect",
+      "category": "Audio and video",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdInitFire"
+      ],
+      "forms": []
+    },
+    {
+      "code": "8E",
+      "name": "Prepare a Fire effect",
+      "category": "Audio and video",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLid2lid",
+        "UxAsyncSubsystem::tmPrepareFire"
+      ],
+      "forms": []
+    },
+    {
+      "code": "8F",
+      "name": "Control a Fire effect",
+      "category": "Audio and video",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCtrlFire"
+      ],
+      "forms": []
+    },
+    {
+      "code": "90",
+      "name": "Start a Fire effect",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "UxAsyncSubsystem::tmExecFire"
+      ],
+      "forms": []
+    },
+    {
+      "code": "91",
+      "name": "Finish a Fire effect",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExitFire"
+      ],
+      "forms": []
+    },
+    {
+      "code": "93",
+      "name": "Initialize a Raster effect",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLid2lid",
+        "UxAsyncSubsystem::tmInitRaster"
+      ],
+      "forms": []
+    },
+    {
+      "code": "94",
+      "name": "Start a Raster effect",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "UxAsyncSubsystem::tmExecRaster"
+      ],
+      "forms": []
+    },
+    {
+      "code": "95",
+      "name": "Finish a Raster effect",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "UxAsyncSubsystem::tmExitRaster"
+      ],
+      "forms": []
+    },
+    {
+      "code": "96",
+      "name": "Change Raster parameters",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "UxAsyncSubsystem::tmChangeRasterParam"
+      ],
+      "forms": []
+    },
+    {
+      "code": "97",
+      "name": "Initialize Parax2",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdInitParax2"
+      ],
+      "forms": []
+    },
+    {
+      "code": "98",
+      "name": "Prepare Parax2",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPrepareParax2"
+      ],
+      "forms": []
+    },
+    {
+      "code": "99",
+      "name": "Start Parax2/animation",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "UxAsyncSubsystem::tmExecAnimation"
+      ],
+      "forms": []
+    },
+    {
+      "code": "9A",
+      "name": "Finish Parax2",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [],
+      "forms": []
+    },
+    {
+      "code": "9B",
+      "name": "Control Parax2",
+      "category": "Extensions and system commands",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCtrlParax2"
+      ],
+      "forms": []
+    }
+  ]
+}

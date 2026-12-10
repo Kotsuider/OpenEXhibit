@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpenEXhibit
+Exec=/usr/bin/openexhibit-sailfish
+Icon=openexhibit
+Terminal=false
+Categories=Game;
+X-Nemo-Application-Type=no-invoker
+
+[X-Sailjail]
+Sandboxing=Disabled
