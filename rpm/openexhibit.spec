@@ -18,7 +18,9 @@ Development package: desktop sandbox is disabled for external game data.
 
 %build
 cmake -S . -B sailfish-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=%{_prefix} -DOPENEXHIBIT_SAILFISH=ON
-cmake --build sailfish-build --target OpenEXhibit --parallel 1
+compile_start=$(date +%%s)
+cmake --build sailfish-build --target OpenEXhibit -- %{?_smp_mflags}
+echo "OpenEXhibit compilation: $(( $(date +%%s) - compile_start )) s"
 
 %install
 DESTDIR=%{buildroot} cmake --install sailfish-build

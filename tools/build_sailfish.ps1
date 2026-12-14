@@ -46,5 +46,5 @@ $sdkPath = (Join-Path $SdkRoot 'bin/sfdk').Replace('\','/')
 $command = 'cd ' + (ShellQuote $stagePath) + ' && ' + (ShellQuote $sdkPath) + ' --no-session -c ' + (ShellQuote "target=$Target")
 & $Bash -lc ($command + ' build-init')
 if ($LASTEXITCODE -ne 0) { throw 'sfdk build-init failed' }
-& $Bash -lc ($command + ' build')
+& $Bash -lc ($command + ' build -j 1')
 if ($LASTEXITCODE -ne 0) { throw 'sfdk build failed' }

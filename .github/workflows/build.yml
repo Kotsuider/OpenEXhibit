@@ -131,18 +131,27 @@ jobs:
           fi
           echo "$HOME/SailfishOS/bin" >> "$GITHUB_PATH"
 
-      - name: Build Sailfish RPM
+      - name: Prepare Sailfish build target
         shell: bash
         run: |
           if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build-init; then
             sfdk --no-session tools install "$SAILFISH_TARGET"
             sfdk --no-session -c "target=$SAILFISH_TARGET" build-init
           fi
+
+      - name: Build Sailfish RPM
+        shell: bash
+        run: |
           log="$RUNNER_TEMP/sailfish-rpm-build.log"
-          if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build 2>&1 | tee "$log"; then
+          if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build -j 4 2>&1 | tee "$log"; then
             detail="$(tail -n 20 "$log" | tr '\r\n' ' ')"
             echo "::error::Sailfish RPM build failed. ${detail//%/%25}"
             exit 1
+          fi
+          compile_time="$(sed -nE 's/.*OpenEXhibit compilation: ([0-9]+) s.*/\1/p' "$log" | tail -n 1)"
+          if [[ -n "$compile_time" ]]; then
+            echo "::notice::Sailfish C++ build took ${compile_time}s with four jobs."
+            echo "Sailfish C++ build took ${compile_time}s with four jobs." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
