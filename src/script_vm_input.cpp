@@ -50,6 +50,10 @@ void ScriptVM::handleEvent(const SDL_Event& incoming) {
         else if(ev.type==SDL_MOUSEBUTTONDOWN||ev.type==SDL_MOUSEBUTTONUP){ev.button.x-=m_sceneOffsetX;ev.button.y-=m_sceneOffsetY;}
     }
     if (m_quickLoadPhase != 0) return;
+    if (m_textboxUI.isBacklogOpen()) {
+        m_textboxUI.handleEvent(ev);
+        return;
+    }
     if(handleDefinedKey(ev))return;
     if((m_vmState==VmState::WaitingDialogue||m_vmState==VmState::WaitingQuestion)&&ev.type==SDL_KEYDOWN&&(ev.key.keysym.mod&KMOD_CTRL)) {
         if(ev.key.keysym.sym==SDLK_s){openSaveLoadMenu(SaveLoadMode::Save);return;}
@@ -76,13 +80,6 @@ void ScriptVM::handleEvent(const SDL_Event& incoming) {
         }
         return;
     }
-    if (m_textboxUI.isBacklogOpen()) {
-        // Backlog (history log) menu is open: it consumes navigation input
-        // (wheel scroll / close) until dismissed; dialogue never advances.
-        m_textboxUI.handleEvent(ev);
-        return;
-    }
-
     // GUI selection consumes mouse input itself, but keeps the existing quick hotkeys.
     if(m_vmState==VmState::WaitingMenu && ev.type==SDL_KEYDOWN){
         const auto key=ev.key.keysym.sym;

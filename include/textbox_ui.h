@@ -198,9 +198,10 @@ public:
     // Layout comes from def.rld Op 0x2B; the newest entry sits at the bottom
     // and the mouse wheel scrolls back through older entries.
     bool isBacklogOpen() const { return m_backlogOpen || m_backlogOpacity > 0; }
-    void openBacklog() { if(!m_backlog.empty()){m_backlogOpen=true;m_backlogScroll=0;m_backlogHover=-1;m_autoMode=m_skipMode=false;} }
+    void openBacklog();
     void hideTextbox() { m_hidden=true; }
-    void closeBacklog() { m_backlogOpen = false; m_backlogHover = -1; }
+    void closeBacklog();
+    bool isReviewingHistory() const { return m_historyOffset > 0; }
 
     bool isAutoMode() const { return m_autoMode; }
     void setAutoMode(bool autoOn) { m_autoMode = autoOn; }
@@ -213,7 +214,8 @@ public:
     void resetTransientViews() {
         m_activePopup=m_popupVisual=nullptr;
         m_popupOpacity=m_backlogOpacity=0;
-        m_backlogOpen=false;m_backlogHover=-1;m_historyOffset=0;
+        closeBacklog();
+        m_historyOffset=0;
         m_autoMode=m_skipMode=false;
         m_quitConfirmationOpen=false; m_dialogueClickPressed=false;
         m_dialogStage=0;m_dialogResult.reset();m_dialogPendingResult.reset();
@@ -254,6 +256,7 @@ private:
     bool isSlotAvailable(int actionCode) const;
     std::vector<std::string> getRenderedLines(TTF_Font* font, const std::string& text, int maxWidth) const;
     void renderBacklog(SDL_Renderer* renderer, float alpha);
+    void handleBacklogEvent(const SDL_Event& event);
     TTF_Font* backlogFont() const;
     int backlogEntryAt(int x, int y) const;
     std::vector<std::string> wrapByChar(TTF_Font* font, const std::string& text,
@@ -331,6 +334,12 @@ private:
     int m_historyOffset{0};
     int m_backlogScroll{0};  // entries scrolled back from the newest (0 = present)
     int m_backlogHover{-1};  // hovered entry index (-1 = none)
+    struct BacklogTouch {
+        int startY;
+        int startScroll;
+        bool dragged{false};
+    };
+    std::optional<BacklogTouch> m_backlogTouch;
 };
 
 } // namespace OpenEXhibit

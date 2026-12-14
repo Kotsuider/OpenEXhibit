@@ -9,6 +9,14 @@ The current filesystem backend requires an accessible local path. The launcher
 uses the system directory picker and Android permissions; arbitrary cloud
 document providers and direct streaming from every content URI are not supported.
 
+## In-game controls
+
+Open the dialogue log with the log button and drag down for older entries or up
+for newer entries. Tap a voiced entry to replay its voice. A connected mouse
+wheel scrolls the open log. In the dialogue box, scroll up to review previous
+lines and down to return to the current line, then continue the dialogue.
+Android uses linear texture filtering when enlarging gameplay to fit the display.
+
 ## Covers
 
 Priority: manually selected cover → `OBAConfig.json` → conventional `cover.*` →

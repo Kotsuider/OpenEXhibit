@@ -1,5 +1,6 @@
 #include "engine_config.h"
 #include "character_manager.h"
+#include "engine.h"
 #include "rld_script.h"
 #include "script_vm_internal.h"
 #include <sstream>
@@ -878,10 +879,12 @@ static SDL_Rect faceFrame(SDL_Texture* texture, int frame, int width, int height
 }
 
 void CharacterManager::render(SDL_Renderer* renderer, int screenW, int screenH, int extraOffsetX, int extraOffsetY,const std::set<int>* selected) {
+    const auto scaleMode = m_highQuality || Engine::usesLinearPresentation(renderer)
+        ? SDL_ScaleModeLinear : SDL_ScaleModeNearest;
     for(const auto& entry:m_activeChars){
         const auto& st=entry.second;
         for(auto* texture:{st.bodyTexture,st.faceTexture,st.prevBodyTexture,st.prevFaceTexture})
-            if(texture)SDL_SetTextureScaleMode(texture,m_highQuality?SDL_ScaleModeLinear:SDL_ScaleModeNearest);
+            if(texture)SDL_SetTextureScaleMode(texture,scaleMode);
     }
 
     std::vector<const CharacterState*> ordered;
@@ -945,7 +948,7 @@ void CharacterManager::render(SDL_Renderer* renderer, int screenW, int screenH, 
             // Coverage applies to the assembled surface, not twice on overlapping body/face.
             SDL_Texture* assembled=curAlpha<0.999f?compositeCharacter(state):nullptr;
             SDL_Texture* bodyTexture=assembled?assembled:state.bodyTexture;
-            SDL_SetTextureScaleMode(bodyTexture,m_highQuality?SDL_ScaleModeLinear:SDL_ScaleModeNearest);
+            SDL_SetTextureScaleMode(bodyTexture,scaleMode);
             SDL_SetTextureAlphaMod(bodyTexture, curAlphaByte);
             SDL_RenderCopy(renderer, bodyTexture, nullptr, &bodyDst);
             SDL_SetTextureAlphaMod(bodyTexture, 255);

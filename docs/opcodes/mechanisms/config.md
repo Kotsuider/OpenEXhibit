@@ -62,6 +62,11 @@ API, distinct from the interpreter's story R/T.
 ExHIBIT volume is0..256. Master and script volume multiply; SDL receives a
 linear conversion to 0..128.
 
+OpenEXhibit preserves the compact-history flag in the original profile. The
+wheel browses past lines in the dialogue box regardless of that flag, and in
+the log when the log is open. Android uses linear presentation filtering when
+the display enlarges the logical viewport.
+
 ## Sample playback and mute
 
 The first note click starts preview; the next stops it. Music/environment/effect

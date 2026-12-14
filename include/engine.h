@@ -26,6 +26,7 @@ public:
 
     int getLogicalWidth() const { return m_logicalWidth; }
     int getLogicalHeight() const { return m_logicalHeight; }
+    static bool usesLinearPresentation(SDL_Renderer* renderer);
 
 private:
     void processEvents();

@@ -25,6 +25,9 @@ bool Engine::init(int width, int height, const std::string& title) {
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"1");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS,"0");
 #endif
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) < 0) {
         std::cerr << "[-] SDL_Init failed: " << SDL_GetError() << std::endl;
         return false;
@@ -96,6 +99,17 @@ bool Engine::init(int width, int height, const std::string& title) {
 
     m_running = true;
     return true;
+}
+
+bool Engine::usesLinearPresentation(SDL_Renderer* renderer) {
+#ifdef __ANDROID__
+    float scaleX, scaleY;
+    SDL_RenderGetScale(renderer, &scaleX, &scaleY);
+    return scaleX > 1.0f || scaleY > 1.0f;
+#else
+    (void)renderer;
+    return false;
+#endif
 }
 
 void Engine::changeScene(std::unique_ptr<IScene> newScene) {

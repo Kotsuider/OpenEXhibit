@@ -38,7 +38,11 @@ void ScriptVM::render(SDL_Renderer* renderer) {
     if(m_galleryViewer.active){renderGalleryViewer(renderer);return;}
 
     const bool highQuality=(unsigned(m_gameState.getR(m_gameState.getR(15)+4))&(1u<<3))!=0;
-    for(auto& entry:m_bgCache)if(entry.second)SDL_SetTextureScaleMode(entry.second,highQuality?SDL_ScaleModeLinear:SDL_ScaleModeNearest);
+    const auto backgroundScale = highQuality || Engine::usesLinearPresentation(renderer)
+        ? SDL_ScaleModeLinear : SDL_ScaleModeNearest;
+    for (auto& entry : m_bgCache) {
+        if (entry.second) SDL_SetTextureScaleMode(entry.second, backgroundScale);
+    }
     m_charMgr.setHighQuality(highQuality);
     int shakeX = m_camera.getShakeOffsetX()+m_sceneOffsetX;
     int shakeY = m_camera.getShakeOffsetY()+m_sceneOffsetY;
@@ -182,7 +186,7 @@ void ScriptVM::render(SDL_Renderer* renderer) {
         SDL_RenderFillRect(renderer, &fullScreen);
     }
 
-    m_textboxUI.renderQuestion(renderer);
+    if (!m_textboxUI.isBacklogOpen()) m_textboxUI.renderQuestion(renderer);
     m_textboxUI.renderSaveNotice(renderer);
     m_textboxUI.renderQuitConfirmation(renderer);
 

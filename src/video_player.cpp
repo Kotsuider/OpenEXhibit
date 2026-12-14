@@ -1,4 +1,5 @@
 #include "engine_config.h"
+#include "engine.h"
 #define PL_MPEG_IMPLEMENTATION
 #include "pl_mpeg.h"
 #include "video_player.h"
@@ -6,13 +7,21 @@
 #include <vector>
 #include <algorithm>
 #include <fstream>
+#include <array>
+#include <mutex>
 
 namespace OpenEXhibit {
 
 struct VideoPlayer::Impl {
     plm_t* program{nullptr};
     plm_t* audioProgram{nullptr};
-    SDL_AudioDeviceID audioDevice{0};
+    SDL_AudioStream* audioStream{nullptr};
+    std::mutex audioMutex;
+    Uint16 mixerFormat{};
+    int mixerFrameBytes{};
+    int targetAudioBytes{};
+    bool audioEnded{false};
+    bool audioHooked{false};
     plm_buffer_t* buffer{nullptr};
     plm_video_t* video{nullptr};
     SDL_Texture* texture{nullptr};
@@ -21,6 +30,21 @@ struct VideoPlayer::Impl {
     double framerate{30.0};
     double timeAccumulator{0.0};
     std::vector<uint8_t> argbBuffer;
+
+    static void SDLCALL mixMovieAudio(void* userdata, Uint8* output, int length) {
+        auto& video = *static_cast<Impl*>(userdata);
+        std::lock_guard<std::mutex> lock(video.audioMutex);
+        alignas(float) std::array<Uint8, 4096> samples;
+        while (length >= video.mixerFrameBytes) {
+            int request = std::min(length, static_cast<int>(samples.size()));
+            request -= request % video.mixerFrameBytes;
+            const int received = SDL_AudioStreamGet(video.audioStream, samples.data(), request);
+            if (received <= 0) return;
+            SDL_MixAudioFormat(output, samples.data(), video.mixerFormat, received, SDL_MIX_MAXVOLUME);
+            output += received;
+            length -= received;
+        }
+    }
 };
 
 VideoPlayer::VideoPlayer() : m_impl(new Impl()) {}
@@ -56,14 +80,18 @@ bool VideoPlayer::open(const std::string& filepath, SDL_Renderer* renderer) {
             plm_set_video_enabled(m_impl->audioProgram, FALSE);
             const int rate = plm_get_samplerate(m_impl->audioProgram);
             if (rate > 0) {
-                SDL_AudioSpec desired{};
-                desired.freq = rate;
-                desired.format = AUDIO_F32SYS;
-                desired.channels = 2;
-                desired.samples = 1024;
-                m_impl->audioDevice = SDL_OpenAudioDevice(nullptr, 0, &desired, nullptr, 0);
-                if (m_impl->audioDevice) SDL_PauseAudioDevice(m_impl->audioDevice, 0);
-                else std::cerr << "[VideoPlayer] Movie audio unavailable: " << SDL_GetError() << std::endl;
+                int mixerRate, mixerChannels;
+                if (Mix_QuerySpec(&mixerRate, &m_impl->mixerFormat, &mixerChannels)) {
+                    m_impl->audioStream = SDL_NewAudioStream(AUDIO_F32SYS, 2, rate,
+                        m_impl->mixerFormat, mixerChannels, mixerRate);
+                    m_impl->mixerFrameBytes = mixerChannels * SDL_AUDIO_BITSIZE(m_impl->mixerFormat) / 8;
+                    m_impl->targetAudioBytes = (mixerRate / 10) * m_impl->mixerFrameBytes;
+                    if (!m_impl->audioStream) {
+                        std::cerr << "[VideoPlayer] Movie audio conversion unavailable: " << SDL_GetError() << std::endl;
+                    }
+                } else {
+                    std::cerr << "[VideoPlayer] Movie audio unavailable: SDL_mixer is closed" << std::endl;
+                }
             }
         }
         m_impl->width = plm_get_width(m_impl->program);
@@ -109,6 +137,12 @@ bool VideoPlayer::open(const std::string& filepath, SDL_Renderer* renderer) {
         SDL_UpdateTexture(m_impl->texture, nullptr, m_impl->argbBuffer.data(), m_impl->width * 4);
     }
 
+    if (m_impl->audioStream) {
+        Mix_SetPostMix(Impl::mixMovieAudio, m_impl);
+        m_impl->audioHooked = true;
+        std::cout << "[VideoPlayer] Movie audio connected to SDL_mixer" << std::endl;
+    }
+
     m_impl->timeAccumulator = 0.0;
     m_playing = true;
     m_ended = false;
@@ -129,7 +163,6 @@ void VideoPlayer::startFadeOut(float durationMs) {
 }
 
 void VideoPlayer::update(float deltaMs, SDL_Renderer* renderer) {
-    if (m_impl && m_impl->texture) SDL_SetTextureScaleMode(m_impl->texture, m_quality == 0 ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
     if (m_isFadingOut) {
         m_fadeElapsedMs += deltaMs;
         m_fadeAlpha = 1.0f - (m_fadeElapsedMs / m_fadeDurationMs);
@@ -143,16 +176,31 @@ void VideoPlayer::update(float deltaMs, SDL_Renderer* renderer) {
 
     if (!m_playing || !m_impl || (!m_impl->video && !m_impl->program)) return;
 
-    if (m_impl->audioDevice && m_impl->audioProgram) {
-        // Keep a small queue of decoded stereo float samples.
-        const uint32_t targetBytes = static_cast<uint32_t>(plm_get_samplerate(m_impl->audioProgram) * 2 * sizeof(float) / 10);
-        while (SDL_GetQueuedAudioSize(m_impl->audioDevice) < targetBytes) {
+    if (m_impl->audioStream && !m_impl->audioEnded) {
+        // Keep about 100 ms of converted PCM queued. Decoding runs outside the audio lock.
+        for (int batch = 0; batch < 8; ++batch) {
+            {
+                std::lock_guard<std::mutex> lock(m_impl->audioMutex);
+                if (SDL_AudioStreamAvailable(m_impl->audioStream) >= m_impl->targetAudioBytes) break;
+            }
             plm_samples_t* samples = plm_decode_audio(m_impl->audioProgram);
-            if (!samples) break;
-            std::vector<float> scaled(samples->interleaved, samples->interleaved + samples->count * 2);
+            if (!samples) {
+                std::lock_guard<std::mutex> lock(m_impl->audioMutex);
+                SDL_AudioStreamFlush(m_impl->audioStream);
+                m_impl->audioEnded = true;
+                break;
+            }
+            std::array<float, PLM_AUDIO_SAMPLES_PER_FRAME * 2> scaled;
+            const int sampleCount = samples->count * 2;
             const float volume = m_volume / 256.0f;
-            for (auto& value : scaled) value *= volume;
-            SDL_QueueAudio(m_impl->audioDevice, scaled.data(), scaled.size() * sizeof(float));
+            std::transform(samples->interleaved, samples->interleaved + sampleCount, scaled.begin(),
+                           [volume](float value) { return value * volume; });
+            std::lock_guard<std::mutex> lock(m_impl->audioMutex);
+            if (SDL_AudioStreamPut(m_impl->audioStream, scaled.data(), sampleCount * sizeof(float)) < 0) {
+                std::cerr << "[VideoPlayer] Cannot queue movie audio: " << SDL_GetError() << std::endl;
+                m_impl->audioEnded = true;
+                break;
+            }
         }
     }
     m_impl->timeAccumulator += deltaMs / 1000.0;
@@ -192,6 +240,9 @@ void VideoPlayer::update(float deltaMs, SDL_Renderer* renderer) {
 void VideoPlayer::render(SDL_Renderer* renderer, int screenW, int screenH) {
     if ((!m_playing && !m_isFadingOut) || !m_impl || !m_impl->texture) return;
 
+    const auto scaleMode = m_quality == 0 || Engine::usesLinearPresentation(renderer)
+        ? SDL_ScaleModeLinear : SDL_ScaleModeNearest;
+    SDL_SetTextureScaleMode(m_impl->texture, scaleMode);
     SDL_Rect dst = {0, 0, screenW, screenH};
     if (m_isFadingOut) {
         SDL_SetTextureBlendMode(m_impl->texture, SDL_BLENDMODE_BLEND);
@@ -208,11 +259,16 @@ void VideoPlayer::stop() {
     m_isFadingOut = false;
     m_fadeAlpha = 0.0f;
     if (m_impl) {
-        if (m_impl->audioDevice) {
-            SDL_ClearQueuedAudio(m_impl->audioDevice);
-            SDL_CloseAudioDevice(m_impl->audioDevice);
-            m_impl->audioDevice = 0;
+        if (m_impl->audioHooked) {
+            // SDL_mixer locks the device while removing the callback.
+            Mix_SetPostMix(nullptr, nullptr);
+            m_impl->audioHooked = false;
         }
+        if (m_impl->audioStream) {
+            SDL_FreeAudioStream(m_impl->audioStream);
+            m_impl->audioStream = nullptr;
+        }
+        m_impl->audioEnded = false;
         if (m_impl->audioProgram) {
             plm_destroy(m_impl->audioProgram);
             m_impl->audioProgram = nullptr;

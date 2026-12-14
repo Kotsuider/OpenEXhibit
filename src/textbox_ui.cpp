@@ -29,6 +29,11 @@ struct MessageClip {
     }
     ~MessageClip(){SDL_RenderSetClipRect(renderer,enabled?&previous:nullptr);}
 };
+
+int wheelSteps(const SDL_MouseWheelEvent& wheel) {
+    const int steps = std::clamp(wheel.y, -200, 200);
+    return wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -steps : steps;
+}
 }
 
 TextboxUI::TextboxUI() {
@@ -648,10 +653,9 @@ void TextboxUI::shutdown() {
     m_buttons.clear();
     m_historyOffset = 0;
     m_backlog.clear();
-    m_backlogOpen = false;
+    closeBacklog();
     m_backlogOpacity=0;m_popupOpacity=0;m_popupVisual=nullptr;
     m_backlogScroll = 0;
-    m_backlogHover = -1;
     restoreControlsDepth(1);
 }
 
@@ -1000,59 +1004,105 @@ void TextboxUI::update(float deltaMs) {
     // The 6-frame strips (Auto/Skip/Back) carry the active states as frames 3..5.
 }
 
+void TextboxUI::openBacklog() {
+    if (m_backlog.empty()) return;
+    m_backlogOpen = true;
+    m_backlogScroll = 0;
+    m_backlogHover = -1;
+    m_backlogTouch.reset();
+    m_autoMode = m_skipMode = false;
+    m_dialogueClickPressed = false;
+}
+
+void TextboxUI::closeBacklog() {
+    m_backlogOpen = false;
+    m_backlogHover = -1;
+    m_backlogTouch.reset();
+}
+
+void TextboxUI::handleBacklogEvent(const SDL_Event& ev) {
+    const int oldest = std::max(0, static_cast<int>(m_backlog.size()) - 1);
+    auto scrollTo = [&](int offset) {
+        m_backlogScroll = std::clamp(offset, 0, oldest);
+        m_backlogHover = -1;
+    };
+    auto dragTo = [&](int y) {
+        if (!m_backlogTouch) return;
+        const int distance = y - m_backlogTouch->startY;
+        constexpr int dragThreshold = 12;
+        constexpr int pixelsPerEntry = 48;
+        const int magnitude = std::abs(distance);
+        if (magnitude < dragThreshold && !m_backlogTouch->dragged) return;
+        m_backlogTouch->dragged = true;
+        const int steps = magnitude < dragThreshold ? 0 : 1 + (magnitude - dragThreshold) / pixelsPerEntry;
+        scrollTo(m_backlogTouch->startScroll + (distance < 0 ? -steps : steps));
+    };
+    auto selectAt = [&](int x, int y) {
+        const int index = backlogEntryAt(x, y);
+        if (index < 0) {
+            closeBacklog();
+        } else if (m_backlog[index].voiceId > 0 && m_audioMgr) {
+            m_audioMgr->playVoice(m_backlog[index].voiceId);
+        }
+    };
+
+    switch (ev.type) {
+        case SDL_MOUSEWHEEL:
+            if (const int steps = wheelSteps(ev.wheel)) scrollTo(m_backlogScroll + steps);
+            break;
+        case SDL_KEYDOWN:
+            if (ev.key.keysym.sym == SDLK_UP) scrollTo(m_backlogScroll + 1);
+            else if (ev.key.keysym.sym == SDLK_DOWN) scrollTo(m_backlogScroll - 1);
+            else if (ev.key.keysym.sym == SDLK_ESCAPE) closeBacklog();
+            break;
+        case SDL_MOUSEMOTION:
+            if (ev.motion.which == SDL_TOUCH_MOUSEID) dragTo(ev.motion.y);
+            else m_backlogHover = backlogEntryAt(ev.motion.x, ev.motion.y);
+            break;
+        case SDL_MOUSEBUTTONDOWN:
+            if (ev.button.button == SDL_BUTTON_RIGHT) closeBacklog();
+            else if (ev.button.button == SDL_BUTTON_LEFT) {
+                if (ev.button.which == SDL_TOUCH_MOUSEID) {
+                    m_backlogTouch = BacklogTouch{ev.button.y, m_backlogScroll};
+                } else {
+                    selectAt(ev.button.x, ev.button.y);
+                }
+            }
+            break;
+        case SDL_MOUSEBUTTONUP:
+            if (ev.button.which == SDL_TOUCH_MOUSEID && ev.button.button == SDL_BUTTON_LEFT && m_backlogTouch) {
+                dragTo(ev.button.y);
+                const bool tapped = !m_backlogTouch->dragged;
+                m_backlogTouch.reset();
+                if (tapped) selectAt(ev.button.x, ev.button.y);
+            }
+            break;
+        case SDL_WINDOWEVENT:
+            if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) m_backlogTouch.reset();
+            break;
+    }
+}
+
 TextboxAction TextboxUI::handleEvent(const SDL_Event& ev) {
-    // 1. Backlog (history log) menu — opened with the Back button (action 32).
-    //    Modal view: the wheel scrolls back through older entries, Esc /
-    //    right-click / left-click closes it, and dialogue never advances
-    //    while it is open.
-    if (m_backlogOpen) {
-        if (ev.type == SDL_MOUSEWHEEL) {
-            if (ev.wheel.y > 0) {
-                // Older entries (clamped at the oldest)
-                if (m_backlogScroll < static_cast<int>(m_backlog.size()) - 1) {
-                    m_backlogScroll++;
-                }
-            } else if (ev.wheel.y < 0) {
-                // Back towards the present
-                if (m_backlogScroll > 0) m_backlogScroll--;
-            }
-            return TextboxAction::None;
-        }
-        if (ev.type == SDL_MOUSEMOTION) {
-            m_backlogHover = backlogEntryAt(ev.motion.x, ev.motion.y);
-            return TextboxAction::None;
-        }
-        if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
-            // Clicking an entry that has a voice line replays that voice
-            int idx = backlogEntryAt(ev.button.x, ev.button.y);
-            if (idx >= 0 && idx < static_cast<int>(m_backlog.size())) {
-                const BacklogEntry& entry = m_backlog[idx];
-                if (entry.voiceId > 0 && m_audioMgr) {
-                    m_audioMgr->playVoice(entry.voiceId);
-                }
-                return TextboxAction::None;
-            }
-            closeBacklog();
-            return TextboxAction::None;
-        }
-        if ((ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_RIGHT) ||
-            (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE)) {
-            closeBacklog();
-            return TextboxAction::None;
-        }
+    if (isBacklogOpen()) {
+        if (m_backlogOpen) handleBacklogEvent(ev);
         return TextboxAction::None;
     }
 
-    if (ev.type == SDL_MOUSEWHEEL && !m_activePopup && !m_backlog.empty()) {
-        const bool compact = m_gameState && (unsigned(m_gameState->getR(m_gameState->getR(15)+4)) & (1u<<2));
-        if (!compact) {
-            if (ev.wheel.y > 0) { m_backlogOpen=true; m_backlogScroll=0; m_backlogHover=-1; m_autoMode=m_skipMode=false; }
-            return TextboxAction::None;
+    const int wheel = ev.type == SDL_MOUSEWHEEL ? wheelSteps(ev.wheel) : 0;
+    if (wheel != 0 && !m_hidden && !m_activePopup) {
+        const int previous = m_historyOffset;
+        if (wheel < 0 && previous == 0 && m_questionOptions.empty()) {
+            m_autoMode = false;
+            m_dialogueClickPressed = false;
+            return TextboxAction::AdvanceDialogue;
         }
-        m_historyOffset = std::clamp(m_historyOffset + ev.wheel.y, 0,
-                                   std::max(0, static_cast<int>(m_backlog.size()) - 1));
-        m_autoMode = false;
-        m_skipMode = false;
+        m_historyOffset = std::clamp(previous + wheel, 0,
+                                     std::max(0, static_cast<int>(m_backlog.size()) - 1));
+        if (m_historyOffset != previous) {
+            m_autoMode = m_skipMode = false;
+            m_dialogueClickPressed = false;
+        }
         return TextboxAction::None;
     }
     if (m_historyOffset > 0 && !m_activePopup) {
@@ -1087,7 +1137,7 @@ TextboxAction TextboxUI::handleEvent(const SDL_Event& ev) {
 
     // 2. Unhide textbox if hidden
     if (m_hidden) {
-        if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_KEYDOWN) {
+        if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_KEYDOWN || wheel < 0) {
             m_hidden = false;
             return TextboxAction::ShowTextbox;
         }
@@ -1263,11 +1313,7 @@ TextboxAction TextboxUI::handleEvent(const SDL_Event& ev) {
                     }
                     switch (btn.action) {
                         case TextboxAction::OpenBacklog:
-                            // Back button (01_506/01_515, action 32): open the
-                            // history log menu (Op 0x2B layout).
-                            m_backlogOpen = true;
-                            m_backlogScroll = 0;
-                            m_backlogHover = -1;
+                            openBacklog();
                             return TextboxAction::None;
                         case TextboxAction::ToggleAuto:
                             m_autoMode = !m_autoMode;

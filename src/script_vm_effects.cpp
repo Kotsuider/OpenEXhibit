@@ -463,16 +463,16 @@ void ScriptVM::update(float deltaMs) {
         }
     }
 
-    // Typewriter progress driven by R[18] message speed slider (15..90 chars/sec)
-    // Frozen while the backlog (history log) menu is open.
-    const bool backlogOpen = m_textboxUI.isBacklogOpen() || m_textboxUI.isPopupOpen();
+    // Pause live dialogue while the player browses history or uses a popup.
+    const bool dialoguePaused = m_textboxUI.isBacklogOpen() ||
+        m_textboxUI.isReviewingHistory() || m_textboxUI.isPopupOpen();
     // S12 controls auto-mode waiting, not the typewriter animation.
     float charsPerSec = 50.0f;
     if (m_textboxUI.isSkipMode() || isCtrlHeld) {
         charsPerSec = 99999.0f;
     }
 
-    if (m_vmState == VmState::WaitingDialogue && !backlogOpen && !m_bgTransition.active && !m_dialogue.typewriterComplete) {
+    if (m_vmState == VmState::WaitingDialogue && !dialoguePaused && !m_bgTransition.active && !m_dialogue.typewriterComplete) {
         if (isCtrlHeld || m_textboxUI.isSkipMode()) {
             m_dialogue.typewriterChars = static_cast<float>(m_dialogue.typewriterTotal);
             m_dialogue.typewriterComplete = true;
@@ -485,8 +485,7 @@ void ScriptVM::update(float deltaMs) {
         }
     }
 
-    // Auto Mode & Skip Mode progression (paused while the backlog is open)
-    if (m_vmState == VmState::WaitingDialogue && !backlogOpen && m_dialogue.typewriterComplete) {
+    if (m_vmState == VmState::WaitingDialogue && !dialoguePaused && m_dialogue.typewriterComplete) {
         if (isCtrlHeld) {
             m_skipTimerMs += dMs;
             if (m_skipTimerMs >= 30) {
