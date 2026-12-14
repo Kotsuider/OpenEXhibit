@@ -98,58 +98,48 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
-      SAILFISH_RELEASE: '5.0.0.62'
-      SAILFISH_SDK_IMAGE: coderus/sailfishos-platform-sdk-base@sha256:a6f7d929e1d7fef9a42fab831d57241a884a0f9cc09f1bb995ca74026531256d
+      SAILFISH_TARGET: SailfishOS-5.0.0.62-aarch64
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 
-      - name: Download Sailfish tooling and target
+      - name: Install Sailfish SDK host dependencies
         shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/sailfish-sdk"
-          cd "$RUNNER_TEMP/sailfish-sdk"
-          fetch_sdk_archive() {
-            local component="$1" checksum="$2" output="$3"
-            local archive="Sailfish_OS-$SAILFISH_RELEASE-Sailfish_SDK_$component.tar.7z"
-            curl --fail --location --retry 3 --output "$archive" \
-              "https://releases.sailfishos.org/sdk/targets/$archive"
-            echo "$checksum  $archive" | md5sum --check
-            7z x -so "$archive" > "$output"
-            rm -- "$archive"
-          }
-          fetch_sdk_archive Tooling-i486 1b8f671bbc4582605e07def87055e046 tooling.tar
-          fetch_sdk_archive Target-aarch64 56f19acb0451cb77261dea099af39774 target.tar
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libcrypt1 libegl1 libfontconfig1 libgl1 libice6 libsm6 \
+            libwayland-cursor0 libwayland-egl1 libx11-xcb1 libxcomposite1 \
+            libxcb-glx0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xinerama0 libxkbcommon-x11-0
+
+      - name: Install Sailfish SDK with Docker Build Engine
+        shell: bash
+        run: |
+          installer="$RUNNER_TEMP/SailfishSDK-3.12.5-linux64-online.run"
+          curl --fail --location --retry 3 --output "$installer" \
+            https://releases.sailfishos.org/sdk/installers/3.12.5/SailfishSDK-3.12.5-linux64-online.run
+          echo "5ea1badb18ef21000e2ea598152c269de7e68bfbe97a0a5395e951a9ea58589e  $installer" | sha256sum --check
+          chmod +x "$installer"
+          log="$RUNNER_TEMP/sailfish-sdk-install.log"
+          if ! QT_QPA_PLATFORM=minimal "$installer" --verbose \
+            non-interactive=1 accept-licenses=1 build-engine-type=docker 2>&1 | tee "$log"; then
+            detail="$(tail -n 8 "$log" | tr '\r\n' ' ')"
+            echo "::error::Sailfish SDK installer failed. ${detail//%/%25}"
+            exit 1
+          fi
+          echo "$HOME/SailfishOS/bin" >> "$GITHUB_PATH"
 
       - name: Build Sailfish RPM
         shell: bash
         run: |
-          rpm_dir="$RUNNER_TEMP/sailfish-rpms"
-          mkdir "$rpm_dir"
-          chmod a+w "$rpm_dir"
-          build_rpm() {
-            # The SDK uses scratchbox2 and sets up mounts inside this disposable runner.
-            docker run --rm --interactive --privileged --user mersdk --workdir /home/mersdk \
-              --env HOME=/home/mersdk --env SAILFISH_RELEASE \
-              --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace,readonly" \
-              --mount "type=bind,source=$RUNNER_TEMP/sailfish-sdk,target=/sdk,readonly" \
-              --mount "type=bind,source=$rpm_dir,target=/output" \
-              "$SAILFISH_SDK_IMAGE" /bin/bash -se <<'BUILD_SAILFISH'
-          sudo mkdir -p /host_targets
-          tooling="SailfishOS-$SAILFISH_RELEASE"
-          target="$tooling-aarch64"
-          sdk-assistant -y create "$tooling" /sdk/tooling.tar
-          sdk-assistant -y create "$target" /sdk/target.tar
-          mkdir openexhibit
-          cd openexhibit
-          cp -R /workspace/{CMakeLists.txt,cmake,include,packaging,rpm,src,tools} .
-          mb2 -t "$target" build
-          cp RPMS/openexhibit-[0-9]*.aarch64.rpm /output/
-          BUILD_SAILFISH
-          }
+          if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build-init; then
+            sfdk --no-session tools install "$SAILFISH_TARGET"
+            sfdk --no-session -c "target=$SAILFISH_TARGET" build-init
+          fi
           log="$RUNNER_TEMP/sailfish-rpm-build.log"
-          if ! build_rpm 2>&1 | tee "$log"; then
+          if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build 2>&1 | tee "$log"; then
             detail="$(tail -n 20 "$log" | tr '\r\n' ' ')"
             echo "::error::Sailfish RPM build failed. ${detail//%/%25}"
             exit 1
@@ -158,5 +148,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: OpenEXhibit-SailfishOS-aarch64
-          path: ${{ runner.temp }}/sailfish-rpms/openexhibit-*.aarch64.rpm
+          path: RPMS/openexhibit-[0-9]*.aarch64.rpm
           if-no-files-found: error
