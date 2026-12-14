@@ -14,6 +14,11 @@
 - [Android](build/ANDROID.md)
 - [SailfishOS](build/SAILFISH.md)
 
+[GitHub Actions](https://github.com/Kotsuider/OpenEXhibit/actions/workflows/build.yml)
+собирает EXE для Windows x64, отладочный APK для Android arm64 и RPM для
+SailfishOS aarch64. Пакеты доступны в разделе **Artifacts** каждого запуска.
+Релизная подпись выполняется отдельно.
+
 ## Разработка
 
 - [Архитектура и структура каталогов](ARCHITECTURE.md)

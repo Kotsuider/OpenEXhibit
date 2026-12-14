@@ -1,0 +1,123 @@
+name: Build OpenEXhibit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install MSYS2 UCRT64
+        id: msys2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-SDL2_ttf
+            mingw-w64-ucrt-x86_64-SDL2_mixer
+
+      - name: Build and check standalone EXE
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: ./build_msys2.ps1 -Static -MsysRoot $env:MSYS2_ROOT
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: OpenEXhibit-Windows-x64
+          path: artifacts/windows/standalone/OpenEXhibit.exe
+          if-no-files-found: error
+
+  android:
+    name: Android arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Install pinned Android SDK components
+        shell: bash
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Build and verify debug APK
+        shell: bash
+        run: |
+          python3 tools/prepare_android.py
+          bash android/gradlew -p android assembleDebug --console=plain --max-workers=4
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose \
+            android/app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: OpenEXhibit-Android-arm64-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  sailfish:
+    name: SailfishOS aarch64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      SAILFISH_TARGET: SailfishOS-5.0.0.62-aarch64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Sailfish SDK with Docker Build Engine
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcrypt1 libgl1 libxcb-xinerama0
+          installer="$RUNNER_TEMP/SailfishSDK-3.12.5-linux64-online.run"
+          curl --fail --location --retry 3 --output "$installer" \
+            https://releases.sailfishos.org/sdk/installers/3.12.5/SailfishSDK-3.12.5-linux64-online.run
+          echo "5ea1badb18ef21000e2ea598152c269de7e68bfbe97a0a5395e951a9ea58589e  $installer" | sha256sum --check
+          chmod +x "$installer"
+          QT_QPA_PLATFORM=minimal "$installer" non-interactive=1 accept-licenses=1 build-engine-type=docker
+          echo "$HOME/SailfishOS/bin" >> "$GITHUB_PATH"
+
+      - name: Build Sailfish RPM
+        shell: bash
+        run: |
+          if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build-init; then
+            sfdk --no-session tools install "$SAILFISH_TARGET"
+            sfdk --no-session -c "target=$SAILFISH_TARGET" build-init
+          fi
+          sfdk --no-session -c "target=$SAILFISH_TARGET" build
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: OpenEXhibit-SailfishOS-aarch64
+          path: RPMS/openexhibit-*.aarch64.rpm
+          if-no-files-found: error

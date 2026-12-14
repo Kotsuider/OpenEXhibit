@@ -16,6 +16,11 @@
 - [Android](build/ANDROID.md)
 - [SailfishOS](build/SAILFISH.md)
 
+[GitHub Actions](https://github.com/Kotsuider/OpenEXhibit/actions/workflows/build.yml)
+builds a Windows x64 EXE, an Android arm64 debug APK, and a SailfishOS aarch64 RPM.
+Download the packages from the run's **Artifacts** section. Release signing
+is a separate step.
+
 ## Development
 
 - [Architecture and directory layout](ARCHITECTURE.md)
