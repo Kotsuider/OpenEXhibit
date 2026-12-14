@@ -39,7 +39,17 @@ jobs:
         shell: pwsh
         env:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
-        run: ./build_msys2.ps1 -Static -MsysRoot $env:MSYS2_ROOT
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'openexhibit-windows-build.log'
+          try {
+              ./build_msys2.ps1 -Static -MsysRoot $env:MSYS2_ROOT *>&1 |
+                  Tee-Object -FilePath $log
+          } catch {
+              $detail = @($_.Exception.Message) + @(Get-Content -LiteralPath $log -Tail 20 -ErrorAction SilentlyContinue)
+              $message = ($detail -join ' ').Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error::$message"
+              throw
+          }
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -98,9 +108,11 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcrypt1 libgl1 libfontconfig1 \
-            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
-            libxcb-render-util0 libxcb-xinerama0 libxcb-xinput0 libxkbcommon-x11-0
+          sudo apt-get install -y --no-install-recommends \
+            libcrypt1 libegl1 libfontconfig1 libgl1 libice6 libsm6 \
+            libwayland-cursor0 libwayland-egl1 libx11-xcb1 libxcomposite1 \
+            libxcb-glx0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-sync1 libxcb-xinerama0 libxkbcommon-x11-0
 
       - name: Install Sailfish SDK with Docker Build Engine
         shell: bash
