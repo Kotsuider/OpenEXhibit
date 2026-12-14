@@ -138,10 +138,15 @@ jobs:
             sfdk --no-session tools install "$SAILFISH_TARGET"
             sfdk --no-session -c "target=$SAILFISH_TARGET" build-init
           fi
-          sfdk --no-session -c "target=$SAILFISH_TARGET" build
+          log="$RUNNER_TEMP/sailfish-rpm-build.log"
+          if ! sfdk --no-session -c "target=$SAILFISH_TARGET" build 2>&1 | tee "$log"; then
+            detail="$(tail -n 20 "$log" | tr '\r\n' ' ')"
+            echo "::error::Sailfish RPM build failed. ${detail//%/%25}"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: OpenEXhibit-SailfishOS-aarch64
-          path: RPMS/openexhibit-*.aarch64.rpm
+          path: RPMS/openexhibit-[0-9]*.aarch64.rpm
           if-no-files-found: error
