@@ -94,17 +94,29 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Sailfish SDK with Docker Build Engine
+      - name: Install Sailfish SDK host dependencies
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libcrypt1 libgl1 libxcb-xinerama0
+          sudo apt-get install -y --no-install-recommends libcrypt1 libgl1 libfontconfig1 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-xinerama0 libxcb-xinput0 libxkbcommon-x11-0
+
+      - name: Install Sailfish SDK with Docker Build Engine
+        shell: bash
+        run: |
           installer="$RUNNER_TEMP/SailfishSDK-3.12.5-linux64-online.run"
           curl --fail --location --retry 3 --output "$installer" \
             https://releases.sailfishos.org/sdk/installers/3.12.5/SailfishSDK-3.12.5-linux64-online.run
           echo "5ea1badb18ef21000e2ea598152c269de7e68bfbe97a0a5395e951a9ea58589e  $installer" | sha256sum --check
           chmod +x "$installer"
-          QT_QPA_PLATFORM=minimal "$installer" non-interactive=1 accept-licenses=1 build-engine-type=docker
+          log="$RUNNER_TEMP/sailfish-sdk-install.log"
+          if ! QT_QPA_PLATFORM=minimal "$installer" --verbose \
+            non-interactive=1 accept-licenses=1 build-engine-type=docker 2>&1 | tee "$log"; then
+            detail="$(tail -n 8 "$log" | tr '\r\n' ' ')"
+            echo "::error::Sailfish SDK installer failed. ${detail//%/%25}"
+            exit 1
+          fi
           echo "$HOME/SailfishOS/bin" >> "$GITHUB_PATH"
 
       - name: Build Sailfish RPM
