@@ -149,8 +149,12 @@ bool SaveLoadMenu::open(SaveLoadMode mode, int lastSlot, int x, int y) {
         !exit || !exit->texture || exit->width % 3) return false;
     if (m_font) TTF_CloseFont(m_font);
     m_font = nullptr;
-    if (!m_definition->fontName.empty())
-        m_font = FontResolver::openFontByName(m_definition->fontName, m_definition->fontHeight);
+    const auto& cfg = EngineConfig::instance();
+    auto resolve = [&cfg](const std::string& p) { return cfg.resolvePath(p); };
+    if (!cfg.fontPath.empty())
+        m_font = FontResolver::openFontByName(cfg.fontPath, m_definition->fontHeight, resolve);
+    if (!m_font && !m_definition->fontName.empty())
+        m_font = FontResolver::openFontByName(m_definition->fontName, m_definition->fontHeight, resolve);
     if (m_font && m_definition->fontWeight >= 700) TTF_SetFontStyle(m_font, TTF_STYLE_BOLD);
     m_lastSlot = lastSlot;
     m_markerX=m_markerTargetX=m_definition->marker.x+(lastSlot>=0?lastSlot%m_definition->rows:0)*m_definition->itemButton.dx;
