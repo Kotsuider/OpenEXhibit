@@ -18,8 +18,9 @@
 
 [GitHub Actions](https://github.com/Kotsuider/OpenEXhibit/actions/workflows/build.yml)
 builds a Windows x64 EXE, an Android arm64 debug APK, and a SailfishOS aarch64 RPM.
-Download the packages from the run's **Artifacts** section. Release signing
-is a separate step.
+Download the packages from the run's **Artifacts** section. Successful pushes
+to `main` also publish a [pre-release](https://github.com/Kotsuider/OpenEXhibit/releases)
+with checksums and Windows relinking materials. Its APK uses the CI debug key.
 
 ## Development
 

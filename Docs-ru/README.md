@@ -17,7 +17,10 @@
 [GitHub Actions](https://github.com/Kotsuider/OpenEXhibit/actions/workflows/build.yml)
 собирает EXE для Windows x64, отладочный APK для Android arm64 и RPM для
 SailfishOS aarch64. Пакеты доступны в разделе **Artifacts** каждого запуска.
-Релизная подпись выполняется отдельно.
+После успешной сборки при push в `main` появляется
+[предварительный выпуск](https://github.com/Kotsuider/OpenEXhibit/releases)
+с контрольными суммами и материалами для повторной линковки Windows EXE.
+APK подписан отладочным ключом CI.
 
 ## Разработка
 

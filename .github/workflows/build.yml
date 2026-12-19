@@ -34,11 +34,16 @@ jobs:
             mingw-w64-ucrt-x86_64-SDL2
             mingw-w64-ucrt-x86_64-SDL2_ttf
             mingw-w64-ucrt-x86_64-SDL2_mixer
+            base-devel
+            curl
+            git
+            zstd
 
       - name: Build and check standalone EXE
         shell: pwsh
         env:
           MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+          LDFLAGS: -Wl,-Map,OpenEXhibit.linkmap
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'openexhibit-windows-build.log'
           try {
@@ -55,6 +60,16 @@ jobs:
         with:
           name: OpenEXhibit-Windows-x64
           path: artifacts/windows/standalone/OpenEXhibit.exe
+          if-no-files-found: error
+
+      - name: Package Windows relinking materials
+        shell: msys2 {0}
+        run: bash tools/package_windows_release.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: OpenEXhibit-Windows-build-materials
+          path: artifacts/windows/OpenEXhibit-Windows-build-materials.tar.zst
           if-no-files-found: error
 
   android:
@@ -159,3 +174,55 @@ jobs:
           name: OpenEXhibit-SailfishOS-aarch64
           path: RPMS/openexhibit-[0-9]*.aarch64.rpm
           if-no-files-found: error
+
+  prepare-prerelease:
+    name: Prepare pre-release assets
+    needs: [windows, android, sailfish]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: OpenEXhibit-*
+          path: downloaded
+
+      - name: Assemble and check release files
+        shell: bash
+        run: |
+          mkdir release
+          cp downloaded/OpenEXhibit-Windows-x64/OpenEXhibit.exe release/
+          cp downloaded/OpenEXhibit-Android-arm64-debug/app-debug.apk release/OpenEXhibit-android-arm64-debug.apk
+          cp downloaded/OpenEXhibit-SailfishOS-aarch64/openexhibit-*.aarch64.rpm release/
+          cp downloaded/OpenEXhibit-Windows-build-materials/OpenEXhibit-Windows-build-materials.tar.zst release/
+          (cd release && sha256sum -- * > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Pre-release-files
+          path: release/
+          if-no-files-found: error
+
+  publish-prerelease:
+    name: Publish GitHub pre-release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: prepare-prerelease
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: Pre-release-files
+          path: release
+
+      - name: Publish assets for this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          tag="ci-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT-${GITHUB_SHA:0:7}"
+          printf 'Automated build from commit `%s`.\n\n[Build log](%s/%s/actions/runs/%s)\n\nThe Android APK uses CI debug signing.\n' \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > release-notes.md
+          gh release create "$tag" release/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "OpenEXhibit $tag" --notes-file release-notes.md \
+            --prerelease --latest=false
