@@ -17,6 +17,7 @@ QuickSceneState ScriptVM::captureQuickScene() const {
     if(m_drawZoom.active||m_bgTransition.active)throw std::runtime_error("Finish Weather/Draw/DrawZoom before Quick Save");
     QuickSceneState s;auto& v=s.visual;v.dialogDefinitions=m_textboxUI.dialogDefinitions();v.preparedCharacters=m_preparedCharacterMoves;v.script=m_currentScriptPath;v.ip=m_ip;v.background=m_currentBgId;
     v.nativeBackgrounds=m_nativeBackgrounds;
+    if(EngineConfig::instance().clearCS())v.filters=captureFilters();
     for(const auto& [id,c]:m_charMgr.stillCharacters())v.stillCharacters.push_back(c);
     v.customCamera=m_camera.hasCustomViewport();v.camera=m_camera.getCurrent();
     v.blockId=m_originalBlockId;v.scriptBlockCounter=m_scriptBlockCounter;

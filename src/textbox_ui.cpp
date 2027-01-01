@@ -61,6 +61,7 @@ TTF_Font* TextboxUI::getFontForString(const std::string& str) const {
 }
 
 int TextboxUI::resolveStyleId(int requested) const {
+    if(requested<0 && EngineConfig::instance().legacyRetouch)requested=m_legacyPreferredStyle;
     if(requested<0)requested=m_gameState?(uint32_t(m_gameState->getR(14))&255):m_currentStyle.id;
     return hasStyle(requested)?requested:0;
 }
@@ -82,7 +83,7 @@ int TextboxUI::selectStyle(int requested) {
     }
     if(m_plateTexture)SDL_DestroyTexture(m_plateTexture);
     m_plateTexture=plate;m_currentStyle=std::move(style);
-    if(m_gameState)m_gameState->setR(14,int32_t((uint32_t(m_gameState->getR(14))&0xffffff00u)|uint32_t(id)));
+    if(m_gameState && !EngineConfig::instance().legacyRetouch)m_gameState->setR(14,int32_t((uint32_t(m_gameState->getR(14))&0xffffff00u)|uint32_t(id)));
     std::cout<<"[TextboxUI] Message style "<<id<<'\n';
     return id;
 }
@@ -238,12 +239,14 @@ void TextboxUI::loadFromDefRld(const std::string& defRldPath) {
 
             if (tokens.size() >= 27) {
                 try {
-                    const size_t fontAt=op.parameterVersion>=2?22:op.parameterVersion==1?21:19;
+                    const size_t fontAt=op.parameterVersion==5?37:op.parameterVersion>=2?22:op.parameterVersion==1?21:19;
                     if(tokens.size()<fontAt+9)continue;
                     int styleId = std::stoi(tokens[0]);
                     TextboxStyle st;
                     st.id = styleId;
-                    st.frameMode=std::stoi(tokens[1])&255;
+                    const int frameFlags=std::stoi(tokens[1]);
+                    st.frameMode=frameFlags&255;
+                    st.suppressSpeaker=(frameFlags&0x100)!=0;
                     const uint32_t frameColor=uint32_t(std::stoll(tokens[2]));
                     st.frameColor={Uint8(frameColor),Uint8(frameColor>>8),Uint8(frameColor>>16),255};
                     st.platePath = tokens[4];
@@ -473,8 +476,32 @@ bool TextboxUI::init(SDL_Renderer* renderer, TTF_Font* font, TTF_Font* jpFont, A
     // 2. Select the current definition; fonts remain overridable for every style.
     selectStyle(-1);
 
+    if (EngineConfig::instance().legacyRetouch) {
+        m_buttons.clear();
+        GyuImage plate;
+        if (GyuLoader::loadFromFile(resolvePath("res/g/sy/mes/nf_base.gyu"),plate))
+            m_pcControlPlate=GyuLoader::createTexture(renderer,plate);
+        const int offsets[]={0,35,70,105,143};
+        const TextboxAction actions[]={TextboxAction::OpenSaveMenu,TextboxAction::OpenLoadMenu,
+            TextboxAction::OpenMenu,TextboxAction::ToggleSkip,TextboxAction::HideTextbox};
+        for (int i=0;i<5;++i) {
+            GyuImage img;
+            if (!GyuLoader::loadFromFile(resolvePath("res/g/sy/mes/cl"+std::to_string(i+1)+".gyu"),img)) continue;
+            TextboxButton btn{};
+            btn.id=181+i;
+            btn.action=actions[i];
+            btn.frameCount=i==3?6:3;
+            btn.rect={626+offsets[i],561+(i==4),int(img.width/btn.frameCount),int(img.height)};
+            // The five state strips replace colour on the same masked layer.
+            if(m_pcControlPlate && plate.hasAlphaStream)
+                prepareButtonCoverage(img,&plate,{offsets[i],int(i==4),btn.rect.w,btn.rect.h});
+            btn.hoverTex=GyuLoader::createTexture(renderer,img);
+            if (btn.hoverTex) m_buttons.push_back(btn);
+        }
+    }
     // 3. Load Button Textures (Normal & Animated Hover)
     for (auto& btn : m_buttons) {
+        if (btn.hoverTex) continue;
         std::string nPath = resolvePath(btn.normalPath);
         GyuImage normalImage;
         if (!nPath.empty()) {
@@ -584,13 +611,42 @@ bool TextboxUI::init(SDL_Renderer* renderer, TTF_Font* font, TTF_Font* jpFont, A
         }
     }
 
-    // 5. Initialize Authentic Prompt Cursor (blinking downward triangle)
+    // EUDC is a per-game font, never a process-wide or system installation.
+    const auto& cfg=EngineConfig::instance();
+    const auto& configured=cfg.eudcPath;
+    const std::string candidates[]={configured,"res/retouch.tte","retouch.tte"};
+    std::string previous;
+    for(size_t i=0;i<3;++i){
+        const auto& candidate=candidates[i];
+        if(candidate.empty())continue;
+        const auto file=resolvePath(candidate);
+        if(file.empty()){
+            if(i==0)
+                std::cerr<<"[TextboxUI] EUDC file missing: "<<candidate<<'\n';
+            continue;
+        }
+        if(file==previous)continue;
+        previous=file;
+        m_symbols=TTF_OpenFont(file.c_str(),std::clamp(cfg.fontSize,4,256));
+        if(!m_symbols){
+            std::cerr<<"[TextboxUI] Cannot open EUDC "<<file<<": "<<TTF_GetError()<<'\n';
+            continue;
+        }
+        if(cfg.historyFontSize!=cfg.fontSize)
+            m_historySymbols=TTF_OpenFont(file.c_str(),std::clamp(cfg.historyFontSize,4,256));
+        std::cout<<"[TextboxUI] EUDC: "<<file<<'\n';
+        break;
+    }
+    if(cfg.legacyRetouch)m_questionLineHeight=24;
     createPromptCursorTexture(renderer);
 
     return true;
 }
 
 void TextboxUI::shutdown() {
+    if (m_pcControlPlate) { SDL_DestroyTexture(m_pcControlPlate); m_pcControlPlate=nullptr; }
+    if (m_symbols) { TTF_CloseFont(m_symbols); m_symbols=nullptr; }
+    if (m_historySymbols) { TTF_CloseFont(m_historySymbols); m_historySymbols=nullptr; }
     m_quitConfirmationOpen=false;
     if(m_quitPlate.texture)SDL_DestroyTexture(m_quitPlate.texture);
     m_quitPlate.texture=nullptr;
@@ -601,6 +657,12 @@ void TextboxUI::shutdown() {
     for(auto& font:m_styleFonts)if(font.second)TTF_CloseFont(font.second);
     m_styleFonts.clear();
     closeQuestion();
+    for(auto& row:m_questionRows){if(row)SDL_DestroyTexture(row);row=nullptr;}
+    m_quickMasked=false;
+    for(auto& part:m_questionParts){if(part)SDL_DestroyTexture(part);part=nullptr;}
+    for(auto& font:m_questionFonts){if(font)TTF_CloseFont(font);font=nullptr;}
+    if(m_questionQuick)SDL_DestroyTexture(m_questionQuick);
+    m_questionQuick=nullptr;
     if (m_questionPlate) SDL_DestroyTexture(m_questionPlate);
     if (m_questionItem) SDL_DestroyTexture(m_questionItem);
     m_questionPlate = nullptr; m_questionItem = nullptr;
@@ -680,6 +742,7 @@ void TextboxUI::addBacklogEntry(const std::string& speaker, const std::string& t
 
 int TextboxUI::questionRowHeight(size_t index) const {
     if (index >= m_questionOptions.size()) return 0;
+    if(EngineConfig::instance().legacyRetouch)return 24;
     TTF_Font* font = getFontForString(m_questionOptions[index].second);
     if (!font) return m_questionLineHeight + 8;
     const auto lines = getRenderedLines(font, m_questionOptions[index].second, m_questionItemWidth);
@@ -697,7 +760,48 @@ void TextboxUI::openQuestion(const std::vector<std::pair<int, std::string>>& opt
             if (texture) SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
         }
     };
-    load(m_questionPlate, m_questionPlatePath); load(m_questionItem, m_questionItemPath);
+    if (!m_questionPlatePath.empty() && m_questionPlatePath!="*") load(m_questionPlate, m_questionPlatePath);
+    load(m_questionItem, m_questionItemPath);
+    if(EngineConfig::instance().legacyRetouch){
+        m_questionQuickDown=m_questionQuickHover=false;
+        // The first, repeated and last answer each have a different mask.
+        GyuImage strip;
+        if(!m_questionRows[0] || !m_questionRows[1] || !m_questionRows[2])
+            GyuLoader::loadFromFile(resolvePath(m_questionItemPath),strip);
+        for(int i=0;i<2;++i)if(!m_questionFonts[i])
+            m_questionFonts[i]=FontResolver::openSystemJapaneseFont(i?20:16);
+        for(int i=0;i<3;++i){
+            if(m_questionParts[i])continue;
+            const auto path=std::string("res/g/sy/sel/")+"tmb"[i];
+            GyuImage rgb,mask;
+            if(!GyuLoader::loadFromFile(resolvePath(path+".gyu"),rgb))continue;
+            if(GyuLoader::loadFromFile(resolvePath(path+"_.gyu"),mask) &&
+               mask.width==rgb.width && mask.height==rgb.height &&
+               mask.indices.size()==rgb.pixels.size()/4){
+                rgb.hasAlphaStream=true;
+                for(size_t n=0;n<mask.indices.size();++n)
+                    rgb.pixels[n*4+3]=Uint8(std::min(255,int(mask.indices[n])*16));
+            }
+            m_questionParts[i]=GyuLoader::createTexture(m_renderer,rgb);
+            if(!m_questionParts[i])continue;
+            SDL_SetTextureBlendMode(m_questionParts[i],SDL_BLENDMODE_BLEND);
+            if(!rgb.hasAlphaStream)continue;
+            if(strip.width==3*m_questionItemWidth && strip.height==24){
+                const SDL_Rect area{m_questionItemX,i==0?m_questionItemY:0,m_questionItemWidth,24};
+                prepareButtonCoverage(strip,&rgb,area);
+                m_questionRows[i]=GyuLoader::createTexture(m_renderer,strip);
+            }
+            if(i==0 && !m_questionQuick){
+                GyuImage quick;
+                if(GyuLoader::loadFromFile(resolvePath("res/g/sy/sel/btnQs.gyu"),quick) &&
+                   quick.width==57 && quick.height==19 && prepareButtonCoverage(quick,&rgb,{578,3,19,19})){
+                    m_questionQuick=GyuLoader::createTexture(m_renderer,quick);
+                    m_quickMasked=m_questionQuick!=nullptr;
+                }
+            }
+        }
+        load(m_questionQuick,"res/g/sy/sel/btnQs.gyu");
+    }
 }
 
 bool TextboxUI::defineDialog(const std::string& csv) {
@@ -851,6 +955,26 @@ void TextboxUI::closeQuestion() { m_questionOptions.clear(); m_questionPressed =
 
 int TextboxUI::handleQuestionEvent(const SDL_Event& event) {
     if (m_questionOptions.empty()) return -1;
+    if(EngineConfig::instance().legacyRetouch){
+        if(event.type==SDL_KEYDOWN && !event.key.repeat){
+            const auto key=event.key.keysym.sym;
+            const int n=key>=SDLK_1 && key<=SDLK_9 ? key-SDLK_1 :
+                        key>=SDLK_KP_1 && key<=SDLK_KP_9 ? key-SDLK_KP_1 : -1;
+            if(n>=0 && size_t(n)<m_questionOptions.size())return m_questionOptions[n].first;
+        }
+        if(m_questionQuick){
+            auto quick=[&](int x,int y){return x>=m_questionX+578 && x<m_questionX+597 &&
+                                              y>=m_questionY+3 && y<m_questionY+22;};
+            if(event.type==SDL_MOUSEMOTION)m_questionQuickHover=quick(event.motion.x,event.motion.y);
+            if(event.type==SDL_MOUSEBUTTONDOWN && event.button.button==SDL_BUTTON_LEFT)
+                m_questionQuickDown=quick(event.button.x,event.button.y);
+            if(event.type==SDL_MOUSEBUTTONUP && event.button.button==SDL_BUTTON_LEFT && m_questionQuickDown){
+                m_questionQuickDown=false;
+                m_questionPressed=-1;
+                return quick(event.button.x,event.button.y)?-2:-1;
+            }
+        }
+    }
     auto at = [&](int x, int y) {
         if (x < m_questionX + m_questionItemX || x >= m_questionX + m_questionItemX + m_questionItemWidth) return -1;
         int top = m_questionY + m_questionItemY;
@@ -878,8 +1002,59 @@ int TextboxUI::handleQuestionEvent(const SDL_Event& event) {
     return -1;
 }
 
-void TextboxUI::renderQuestion(SDL_Renderer* renderer) {
+void TextboxUI::renderQuestion(SDL_Renderer* renderer,const std::string& title) {
     if (m_questionOptions.empty()) return;
+    if(EngineConfig::instance().legacyRetouch){
+        const int x=m_questionX,y=m_questionY;
+        auto copy=[&](SDL_Texture* tex,int dx,int dy,int w,int h,int frame=0){
+            if(!tex)return;
+            SDL_Rect source{frame*w,0,w,h},dest{x+dx,y+dy,w,h};
+            SDL_RenderCopy(renderer,tex,&source,&dest);
+        };
+        auto label=[&](const std::string& str,int dx,int dy,bool answer){
+            if(str.empty())return;
+            auto* font=m_questionFonts[answer?1:0];
+            if(!font)font=getFontForString(str);
+            if(!font)return;
+            auto* surface=TTF_RenderUTF8_Blended(font,str.c_str(),{255,255,255,255});
+            if(!surface)return;
+            if(auto* tex=SDL_CreateTextureFromSurface(renderer,surface)){
+                const int h=std::min(surface->h,answer?22:20);
+                SDL_Rect dst{x+dx+1,y+dy+1,std::min(surface->w,570),h};
+                SDL_SetTextureColorMod(tex,30,20,35);
+                SDL_RenderCopy(renderer,tex,nullptr,&dst);
+                --dst.x;--dst.y;
+                SDL_SetTextureColorMod(tex,255,255,255);
+                SDL_RenderCopy(renderer,tex,nullptr,&dst);
+                SDL_DestroyTexture(tex);
+            }
+            SDL_FreeSurface(surface);
+        };
+        const int count=int(m_questionOptions.size());
+        // Draw each covered pixel once. Drawing the full parent underneath
+        // a masked button would make translucent portions too bright.
+        auto panel=[&](int part,int top,int height){
+            if(!m_questionParts[part])return;
+            std::vector<SDL_Rect> cuts;
+            if(m_questionRows[part] && (part!=2 || count>=2))
+                cuts.push_back({m_questionItemX,part==0?m_questionItemY:0,m_questionItemWidth,24});
+            if(part==0 && m_quickMasked)cuts.push_back({578,3,19,19});
+            renderUiParent(renderer,m_questionParts[part],{x,y+top,609,height},609,height,cuts);
+        };
+        panel(0,0,60);
+        int bottom=60;
+        for(int i=2;i<count;++i,bottom+=24)panel(1,bottom,24);
+        panel(2,bottom,44);
+        label(title,16,4,false);
+        copy(m_questionQuick,578,3,19,19,m_questionQuickDown?2:m_questionQuickHover?1:0);
+        for(int i=0;i<count;++i){
+            const int top=m_questionItemY+i*24;
+            auto* row=m_questionRows[i==0?0:i==count-1?2:1];
+            copy(row?row:m_questionItem,m_questionItemX,top,574,24,i==m_questionPressed?2:i==m_questionHover?1:0);
+            label(m_questionOptions[i].second,m_questionItemX+2,top+2,true);
+        }
+        return;
+    }
     if (m_questionPlate) {
         SDL_Rect destination{m_questionX, m_questionY, 0, 0};
         SDL_QueryTexture(m_questionPlate, nullptr, nullptr, &destination.w, &destination.h);
@@ -1312,6 +1487,7 @@ TextboxAction TextboxUI::handleEvent(const SDL_Event& ev) {
                         return TextboxAction::None;
                     }
                     switch (btn.action) {
+                        case TextboxAction::HideTextbox: m_hidden=true; break;
                         case TextboxAction::OpenBacklog:
                             openBacklog();
                             return TextboxAction::None;
@@ -1379,6 +1555,19 @@ void TextboxUI::createPromptCursorTexture(SDL_Renderer* renderer) {
         m_promptCursorTex = nullptr;
     }
 
+    m_cursorSheet=false;
+    if (EngineConfig::instance().legacyRetouch) {
+        const auto path=resolvePath("res/g/sy/hit.gyu");
+        GyuImage sheet;
+        if (!path.empty() && GyuLoader::loadFromFile(path,sheet) && sheet.width==140 && sheet.height==36) {
+            m_promptCursorTex=GyuLoader::createTexture(renderer,sheet);
+            if (m_promptCursorTex) {
+                m_cursorSheet=true;
+                SDL_SetTextureBlendMode(m_promptCursorTex,SDL_BLENDMODE_BLEND);
+                return;
+            }
+        }
+    }
     const int w = 16;
     const int h = 16;
     SDL_Surface* surf = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_RGBA32);
@@ -1430,6 +1619,14 @@ void TextboxUI::createPromptCursorTexture(SDL_Renderer* renderer) {
 void TextboxUI::renderPromptCursor(SDL_Renderer* renderer, int x, int y, Uint8 alphaByte) {
     if (!m_promptCursorTex) return;
 
+    if (m_cursorSheet) {
+        // Nine active frames from the ten-cell PC hitwait sheet.
+        const int frame=int(m_promptCursorTimerMs/350.f)%9;
+        SDL_Rect src{14*frame,0,14,36},dst{x,y-10,14,36};
+        SDL_SetTextureAlphaMod(m_promptCursorTex,alphaByte);
+        SDL_RenderCopy(renderer,m_promptCursorTex,&src,&dst);
+        return;
+    }
     // The original wait marker stays visible and bobs vertically.
     const float phase=m_promptCursorTimerMs*(6.283185307f/760.0f);
     const int bobY=static_cast<int>(std::lround(2.0f*std::sin(phase)));
@@ -1470,7 +1667,7 @@ std::vector<std::string> TextboxUI::getRenderedLines(TTF_Font* font, const std::
             const unsigned char c=text[end];
             const size_t length=c<128?1:(c&0xe0)==0xc0?2:(c&0xf0)==0xe0?3:(c&0xf8)==0xf0?4:1;
             const size_t next=std::min(text.size(),end+length);
-            int w=0,h=0;TTF_SizeUTF8(font,text.substr(start,next-start).c_str(),&w,&h);
+            int w=0,h=0;text_layout::measureLine(font,m_symbols,text.substr(start,next-start),w,h);
             if(maxWidth>0&&w>maxWidth&&end>start)break;
             if(text[end]==' '||text[end]=='\t')lastSpace=end;
             end=next;
@@ -1525,14 +1722,23 @@ void TextboxUI::render(SDL_Renderer* renderer, float alpha, const std::string& l
     // Toggle buttons (Auto/Skip) additionally own frames 3..5 of their 6-frame
     // strips: active = frame 3 (single static sprite), active-hover = 4,
     // active-pressed = 5. The original shows exactly one sprite per state.
+    if (m_pcControlPlate && style.id<2) {
+        SDL_Rect area{626+offsetX,561+offsetY,161,32};
+        SDL_SetTextureAlphaMod(m_pcControlPlate,Uint8(alphaByte*m_controlsOpacity));
+        std::vector<SDL_Rect> cuts;
+        for(const auto& btn:m_buttons)if(btn.hoverTex)
+            cuts.push_back({btn.rect.x-626,btn.rect.y-561,btn.rect.w,btn.rect.h});
+        renderUiParent(renderer,m_pcControlPlate,area,161,32,cuts);
+    }
     for (auto btn : m_buttons) {
+        if (m_pcControlPlate && style.id>=2) break;
         if (m_controlsOpacity <= 0.01f) break;
         btn.rect.x += offsetX; btn.rect.y += offsetY;
         const bool isAutoBtn = (btn.id == 5 || btn.normalPath.find("01_505") != std::string::npos);
-        const bool isSkipBtn = (btn.id == 6 || btn.normalPath.find("01_504") != std::string::npos);
+        const bool isSkipBtn = (btn.id == 6 || btn.id == 184 || btn.normalPath.find("01_504") != std::string::npos);
         const bool isActiveMode = (isAutoBtn && m_autoMode) || (isSkipBtn && m_skipMode);
 
-        int frame = -1;
+        int frame = btn.id>=181 && btn.id<=185 && btn.hoverTex ? 0 : -1;
         if (btn.hoverTex && btn.frameCount >= 3 && btn.rect.w > 0) {
             if (isActiveMode) {
                 frame = btn.isPressed ? 5 : (btn.isHovered ? 4 : 3);
@@ -1562,14 +1768,19 @@ void TextboxUI::render(SDL_Renderer* renderer, float alpha, const std::string& l
 
     alphaByte=Uint8(alphaByte*std::clamp(contentAlpha,0.0f,1.0f));
     // 3. Render Speaker Name
-    if (!speaker.empty()&&style.speakerRect.w>0&&style.speakerRect.h>0) {
+    // In ClearCS noPrintName controls the inline prefix, not the name layer.
+    if ((EngineConfig::instance().clearCS() || !style.suppressSpeaker) &&
+        !speaker.empty() && style.speakerRect.w>0 && style.speakerRect.h>0) {
         TTF_Font* sFont = getStyleFont(speaker,true);
         if (sFont) {
             MessageClip clip(renderer,style.speakerRect);
             SDL_Color shadowColor = {10, 15, 20, 220};
+            if(EngineConfig::instance().legacyRetouch){
+                shadowColor=style.id==8 ? SDL_Color{64,64,64,255} : SDL_Color{0,0,0,255};
+            }
 
             // Subtle Drop Shadow
-            SDL_Surface* shSurf = TTF_RenderUTF8_Blended(sFont, speaker.c_str(), shadowColor);
+            SDL_Surface* shSurf = text_layout::renderLine(sFont,m_symbols,speaker,shadowColor);
             if (shSurf) {
                 SDL_Texture* shTex = SDL_CreateTextureFromSurface(renderer, shSurf);
                 SDL_SetTextureAlphaMod(shTex, alphaByte);
@@ -1580,7 +1791,7 @@ void TextboxUI::render(SDL_Renderer* renderer, float alpha, const std::string& l
             }
 
             // Main Speaker Text in Style Color (0xC0FFEE -> soft cream gold)
-            SDL_Surface* spkSurf = TTF_RenderUTF8_Blended(sFont, speaker.c_str(), reviewing ? historyColor : style.speakerColor);
+            SDL_Surface* spkSurf = text_layout::renderLine(sFont,m_symbols,speaker,reviewing ? historyColor : style.speakerColor);
             if (spkSurf) {
                 SDL_Texture* spkTex = SDL_CreateTextureFromSurface(renderer, spkSurf);
                 SDL_SetTextureAlphaMod(spkTex, alphaByte);
@@ -1601,9 +1812,16 @@ void TextboxUI::render(SDL_Renderer* renderer, float alpha, const std::string& l
             const int lineStep=text_layout::lineStep(style.lineHeight,EngineConfig::instance().fontSize,hasStyle(0)?m_styles.at(0).fontSize:24);
             const auto dialogueLines=getRenderedLines(tFont,visibleText,style.textRect.w);
             SDL_Color shadowColor = {10, 15, 20, 220};
+            if(EngineConfig::instance().legacyRetouch){
+                shadowColor=style.id==8 ? SDL_Color{64,64,64,255} : SDL_Color{0,0,0,255};
+            }
 
             // Text Drop Shadow
-            SDL_Surface* shSurf = text_layout::renderLines(tFont,dialogueLines,shadowColor,style.textRect.w,lineStep);
+            if(EngineConfig::instance().legacyRetouch){
+                if(style.id==3||style.id==7||style.id==9)shadowColor={255,255,255,255};
+                if(style.id==4||style.id==5)shadowColor={210,248,248,255};
+            }
+            SDL_Surface* shSurf = text_layout::renderLines(tFont,dialogueLines,shadowColor,style.textRect.w,lineStep,m_symbols);
             if (shSurf) {
                 SDL_Texture* shTex = SDL_CreateTextureFromSurface(renderer, shSurf);
                 SDL_SetTextureAlphaMod(shTex, alphaByte);
@@ -1614,7 +1832,7 @@ void TextboxUI::render(SDL_Renderer* renderer, float alpha, const std::string& l
             }
 
             // Main Text in Pure White
-            SDL_Surface* txtSurf = text_layout::renderLines(tFont,dialogueLines,reviewing ? historyColor : style.textColor,style.textRect.w,lineStep);
+            SDL_Surface* txtSurf = text_layout::renderLines(tFont,dialogueLines,reviewing ? historyColor : style.textColor,style.textRect.w,lineStep,m_symbols);
             if (txtSurf) {
                 SDL_Texture* txtTex = SDL_CreateTextureFromSurface(renderer, txtSurf);
                 SDL_SetTextureAlphaMod(txtTex, alphaByte);
@@ -1630,7 +1848,7 @@ void TextboxUI::render(SDL_Renderer* renderer, float alpha, const std::string& l
                 if (!lines.empty()) {
                     const std::string& lastLine = lines.back();
                     int lastW = 0, lastH = 0;
-                    TTF_SizeUTF8(tFont, lastLine.c_str(), &lastW, &lastH);
+                    text_layout::measureLine(tFont,m_symbols,lastLine,lastW,lastH);
 
                     int lineIdx = static_cast<int>(lines.size()) - 1;
                     int arrowX = style.textRect.x + lastW + 6;
@@ -1764,7 +1982,7 @@ std::vector<std::string> TextboxUI::wrapByChar(TTF_Font* font, const std::string
 
         std::string test = cur + ch;
         int w = 0, h = 0;
-        TTF_SizeUTF8(font, test.c_str(), &w, &h);
+        text_layout::measureLine(font,m_historySymbols?m_historySymbols:m_symbols,test,w,h);
         if (w > maxWidth && !cur.empty()) {
             lines.push_back(cur);
             cur = ch;
@@ -1832,7 +2050,7 @@ void TextboxUI::renderBacklog(SDL_Renderer* renderer, float alpha) {
 
         // Speaker name — green (0xA0FFA0) in the 100px name column
         if (!entry.speaker.empty()) {
-            SDL_Surface* surf = TTF_RenderUTF8_Blended(font, entry.speaker.c_str(), bs.nameColor);
+            SDL_Surface* surf = text_layout::renderLine(font,m_historySymbols?m_historySymbols:m_symbols,entry.speaker,bs.nameColor);
             if (surf) {
                 SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
                 if (tex) {
@@ -1848,7 +2066,7 @@ void TextboxUI::renderBacklog(SDL_Renderer* renderer, float alpha) {
         // Message text — white, wrapped into the message column (max 4 lines)
         std::vector<std::string> lines = wrapByChar(font, entry.text, msgW, maxLines);
         for (int li = 0; li < static_cast<int>(lines.size()); ++li) {
-            SDL_Surface* surf = TTF_RenderUTF8_Blended(font, lines[li].c_str(), bs.textColor);
+            SDL_Surface* surf = text_layout::renderLine(font,m_historySymbols?m_historySymbols:m_symbols,lines[li],bs.textColor);
             if (surf) {
                 SDL_Texture* tex = SDL_CreateTextureFromSurface(renderer, surf);
                 if (tex) {

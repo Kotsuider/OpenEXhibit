@@ -68,3 +68,11 @@ Sailfish: `sailfish_presentation.*` handles fullscreen, orientation and input
 coordinate conversion; `packaging/sailfish/` provides launch/desktop integration.
 The VM and decoders are shared. Platform code must not embed a particular
 user's paths, device address or game saves.
+
+## Windows debug bridge
+
+The [debug bridge](DEBUG_BRIDGE.md) requires both the CMake option
+`OPENEXHIBIT_DEBUG_BRIDGE=ON` and the launch flag `--debug-bridge`.
+`src/engine.cpp` polls `src/debug_bridge.cpp` on the game thread. The bridge
+controls VM updates and captures logical frames through SDL. The Python
+client in `tools/debug_bridge.py` handles batches, annotations and encoding.

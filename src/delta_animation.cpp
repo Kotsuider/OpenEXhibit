@@ -61,7 +61,7 @@ DeltaAnimation::~DeltaAnimation() {
 }
 
 bool DeltaAnimation::loadFromFile(const std::string& filepath) {
-    std::ifstream file(EngineConfig::instance().resolvePath(filepath), std::ios::binary);
+    std::ifstream file(utf8Path(EngineConfig::instance().resolvePath(filepath)), std::ios::binary);
     if (!file.is_open()) {
         std::cerr << "[DeltaAnimation] Could not open file: " << filepath << std::endl;
         return false;
@@ -86,10 +86,23 @@ bool DeltaAnimation::loadFromFile(const std::string& filepath) {
         m_sourceFingerprint *= 1099511628211ull;
     }
 
-    // Read 32-byte header
+    // Read header magic: 0x00000101 (standard chunked DLT) or 0x00000000 (legacy alpha-delta DLT)
+    m_isLegacyFormat = false;
+    m_legacyBaseRgba.clear();
+    m_hasAlphaStream = false;
+    m_maskTarget = false;
+    m_clearBackgroundIndexOne = false;
     uint32_t magic = *reinterpret_cast<const uint32_t*>(m_fileBuffer.data() + 0);
+    if (magic == 0x00000000) {
+        if (!parseLegacyFrames(filepath)) {
+            std::cerr << "[DeltaAnimation] Invalid legacy DLT stream: " << filepath << std::endl;
+            return false;
+        }
+        m_isLoaded = true;
+        return true;
+    }
     if (magic != 0x00000101) {
-        std::cerr << "[DeltaAnimation] Invalid magic (expected 0x101): " << std::hex << magic << std::endl;
+        std::cerr << "[DeltaAnimation] Invalid magic (expected 0x101 or legacy 0x0): " << std::hex << magic << std::endl;
         return false;
     }
 
@@ -114,6 +127,12 @@ bool DeltaAnimation::loadFromFile(const std::string& filepath) {
     m_rgbaBuffer.assign(pixelCount, 0);
 
     parseChunks();
+    // ClearCS indexed overlays reserve zero for unchanged pixels. A uniform
+    // black base at index one lets subsequent deltas erase the moving image.
+    const auto& base=m_palette[1];
+    m_clearBackgroundIndexOne=EngineConfig::instance().clearCS() && !m_hasAlphaStream &&
+        !base.r && !base.g && !base.b &&
+        std::all_of(m_colorSurface.begin(),m_colorSurface.end(),[](uint8_t v){return v==1;});
     m_baseColorSurface = m_colorSurface;
     m_baseAlphaSurface = m_alphaSurface;
     reset();
@@ -125,6 +144,7 @@ bool DeltaAnimation::loadFromFile(const std::string& filepath) {
 DeltaAnimationSnapshot DeltaAnimation::snapshot() const {
     if (!m_isLoaded) throw std::runtime_error("Cannot save unloaded DLT");
     DeltaAnimationSnapshot s;
+    s.maskTarget=m_maskTarget;
     s.path=m_sourcePath; s.fingerprint=m_sourceFingerprint;
     s.width=m_width; s.height=m_height; s.chunkIndex=m_currentChunkIndex;
     s.proxy=m_proxy;s.defaultDelay=m_defaultDelayMs;s.speedFrom=m_speedFrom;s.speedTarget=m_speedTarget;s.speedElapsed=m_speedElapsed;s.speedDuration=m_speedDuration;
@@ -163,6 +183,7 @@ bool DeltaAnimation::restoreSnapshot(const DeltaAnimationSnapshot& s, SDL_Render
     m_alpha=s.alpha; m_fadeStartAlpha=s.fadeStart; m_fadeTargetAlpha=s.fadeTarget;
     m_fadeElapsedMs=s.fadeElapsed; m_fadeDurationMs=s.fadeDuration;
     m_colorSurface=s.colors; m_alphaSurface=s.alphas;
+    m_maskTarget=s.maskTarget;
     if(!s.presentation.empty() && s.presentation.size()!=m_rgbaBuffer.size()*sizeof(uint32_t))return false;
     if(!createTexture(renderer))return false;
     if(!s.presentation.empty()){
@@ -170,6 +191,119 @@ bool DeltaAnimation::restoreSnapshot(const DeltaAnimationSnapshot& s, SDL_Render
         SDL_UpdateTexture(m_texture,nullptr,m_rgbaBuffer.data(),m_width*sizeof(uint32_t));
         m_inheritedPresentation=true;
     }
+    return true;
+}
+
+bool DeltaAnimation::parseLegacyFrames(const std::string& filepath) {
+    // Legacy format (no 0x00000101 magic):
+    //   16-byte header: uint32 magic(0), uint32 frameCount, uint32 reserved2, uint32 reserved3
+    //   Followed by frameCount frames, each:
+    //     int32 x, y, w, h (16-byte dirty rect)
+    //     bottom-up alpha byte stream:
+    //       nonzero b -> write literal alpha byte b, advance dst by 1
+    //       00 <skip> -> advance dst by skip (uint8, 1..255)
+    //       00 00     -> end of frame
+    const size_t fileSize = m_fileBuffer.size();
+    if (fileSize < 16) return false;
+    uint32_t frameCount = 0;
+    std::memcpy(&frameCount, m_fileBuffer.data() + 4, 4);
+    if (frameCount == 0 || frameCount > 10000) return false;
+
+    m_frameChunks.clear();
+    int32_t maxRight = 0, maxBottom = 0;
+    size_t maxDstPos = 0;
+    size_t pos = 16;
+
+    for (uint32_t i = 0; i < frameCount; ++i) {
+        if (pos + 16 > fileSize) return false;
+        AnimationRect rect{};
+        std::memcpy(&rect.x, m_fileBuffer.data() + pos + 0, 4);
+        std::memcpy(&rect.y, m_fileBuffer.data() + pos + 4, 4);
+        std::memcpy(&rect.width, m_fileBuffer.data() + pos + 8, 4);
+        std::memcpy(&rect.height, m_fileBuffer.data() + pos + 12, 4);
+        pos += 16;
+        if (rect.width <= 0 || rect.height <= 0 || rect.x < 0 || rect.y < 0) return false;
+        maxRight = std::max(maxRight, rect.x + rect.width);
+        maxBottom = std::max(maxBottom, rect.y + rect.height);
+
+        const size_t streamStart = pos;
+        size_t dstPos = 0;
+        bool terminated = false;
+        while (pos < fileSize) {
+            uint8_t b = m_fileBuffer[pos++];
+            if (b == 0) {
+                if (pos >= fileSize) return false;
+                uint8_t skip = m_fileBuffer[pos++];
+                if (skip == 0) {
+                    terminated = true;
+                    break;
+                }
+                dstPos += skip;
+            } else {
+                dstPos += 1;
+            }
+        }
+        if (!terminated) return false;
+        maxDstPos = std::max(maxDstPos, dstPos);
+
+        AnimationChunk chunk;
+        chunk.type = 0x0001; // internal sentinel for legacy alpha-delta frame
+        chunk.dataOffset = static_cast<uint32_t>(streamStart);
+        chunk.dataLength = static_cast<uint32_t>(pos - streamStart);
+        chunk.bounds = rect;
+        m_frameChunks.push_back(chunk);
+    }
+
+    // Require exact EOF to avoid misclassifying corrupt or unrelated files with magic 0.
+    if (pos != fileSize) return false;
+
+    // Resolve target canvas size from a sibling <stem>.gyu if present; otherwise derive from rects.
+    int canvasW = 0, canvasH = 0;
+    GyuImage companion;
+    const size_t dotPos = filepath.find_last_of('.');
+    const size_t slashPos = filepath.find_last_of("/\\");
+    const std::string siblingGyu =
+        ((dotPos != std::string::npos && (slashPos == std::string::npos || dotPos > slashPos))
+             ? filepath.substr(0, dotPos)
+             : filepath) + ".gyu";
+    if (std::string resolved = EngineConfig::instance().resolvePath(siblingGyu);
+        !resolved.empty() && GyuLoader::loadFromFile(resolved, companion) &&
+        companion.width > 0 && companion.height > 0) {
+        canvasW = companion.width;
+        canvasH = companion.height;
+        m_legacyBaseRgba.resize(static_cast<size_t>(canvasW) * canvasH);
+        for (size_t i = 0; i < m_legacyBaseRgba.size(); ++i) {
+            m_legacyBaseRgba[i] = static_cast<uint32_t>(companion.pixels[i * 4 + 0]) |
+                                  (static_cast<uint32_t>(companion.pixels[i * 4 + 1]) << 8) |
+                                  (static_cast<uint32_t>(companion.pixels[i * 4 + 2]) << 16);
+        }
+    } else {
+        canvasW = (maxRight + 3) & ~3;
+        int minH = canvasW > 0 ? static_cast<int>((maxDstPos + canvasW - 1) / canvasW) : 0;
+        canvasH = std::max(maxBottom, minH);
+    }
+    if (canvasW <= 0 || canvasH <= 0) return false;
+
+    m_isLegacyFormat = true;
+    m_hasAlphaStream = true;
+    m_width = canvasW;
+    m_height = canvasH;
+    m_frameCount = static_cast<int>(frameCount);
+    m_delayMs = 50;
+    m_defaultDelayMs = 50;
+    m_speedDuration = 0;
+    m_proxy.clear();
+    m_isLooping = false;
+    m_playbackStopped = false;
+    m_loopExitRequested = false;
+
+    size_t pixelCount = static_cast<size_t>(m_width) * m_height;
+    m_colorSurface.assign(pixelCount, 0);
+    m_alphaSurface.assign(pixelCount, 0);
+    m_baseColorSurface.assign(pixelCount, 0);
+    m_baseAlphaSurface.assign(pixelCount, 0);
+    m_rgbaBuffer.assign(pixelCount, 0);
+    reset();
     return true;
 }
 
@@ -273,6 +407,31 @@ bool DeltaAnimation::createTexture(SDL_Renderer* renderer) {
 }
 
 void DeltaAnimation::applyFrameChunk(const AnimationChunk& chunk) {
+    if (chunk.type == 0x0001) {
+        // Legacy alpha-delta stream: bottom-up, 1 byte/pixel, stride = m_width.
+        const size_t end = std::min<size_t>(m_fileBuffer.size(), size_t(chunk.dataOffset) + chunk.dataLength);
+        size_t pos = chunk.dataOffset;
+        size_t dst = 0;
+        const size_t total = static_cast<size_t>(m_width) * m_height;
+        while (pos < end && dst < total) {
+            uint8_t b = m_fileBuffer[pos++];
+            if (b == 0) {
+                if (pos >= end) break;
+                uint8_t skip = m_fileBuffer[pos++];
+                if (skip == 0) break;
+                dst += skip;
+            } else {
+                int x = static_cast<int>(dst % static_cast<size_t>(m_width));
+                int rawY = static_cast<int>(dst / static_cast<size_t>(m_width));
+                int y = m_height - 1 - rawY;
+                if (y >= 0 && y < m_height) {
+                    m_alphaSurface[static_cast<size_t>(y) * m_width + x] = b;
+                }
+                dst += 1;
+            }
+        }
+        return;
+    }
     if (chunk.bounds.width <= 0 || chunk.bounds.height <= 0) return;
 
     size_t rectPixels = static_cast<size_t>(chunk.bounds.width) * chunk.bounds.height;
@@ -280,7 +439,10 @@ void DeltaAnimation::applyFrameChunk(const AnimationChunk& chunk) {
     std::vector<uint8_t> decompAlpha;
 
     if (chunk.dataLength > 0 && chunk.dataOffset + chunk.dataLength <= m_fileBuffer.size()) {
-        decompressLzssStream(
+        if (chunk.type == 0x0200 && (chunk.flags & 0x1000)) {
+            std::memcpy(decompColor.data(), m_fileBuffer.data()+chunk.dataOffset,
+                        std::min<size_t>(rectPixels,chunk.dataLength));
+        } else decompressLzssStream(
             m_fileBuffer.data() + chunk.dataOffset,
             chunk.dataLength,
             decompColor.data(),
@@ -323,13 +485,34 @@ void DeltaAnimation::applyFrameChunk(const AnimationChunk& chunk) {
     }
 }
 
+void DeltaAnimation::setMaskTarget(bool enabled) {
+    m_maskTarget=enabled;
+    updateSdlTexture();
+}
+
 void DeltaAnimation::updateSdlTexture() {
     m_inheritedPresentation=false;
     size_t pixelCount = static_cast<size_t>(m_width) * m_height;
+    if (m_isLegacyFormat) {
+        for (size_t i = 0; i < pixelCount; ++i) {
+            uint32_t rgb = (i < m_legacyBaseRgba.size()) ? m_legacyBaseRgba[i] : 0x00FFFFFFu;
+            m_rgbaBuffer[i] = rgb | (static_cast<uint32_t>(m_alphaSurface[i]) << 24);
+        }
+        if (m_texture) {
+            SDL_UpdateTexture(m_texture, nullptr, m_rgbaBuffer.data(), m_width * sizeof(uint32_t));
+        }
+        return;
+    }
     for (size_t i = 0; i < pixelCount; ++i) {
         uint8_t palIdx = m_colorSurface[i];
+        // A black paired billboard receives the indexed stream in its alpha plane.
+        if (m_maskTarget) {
+            m_rgbaBuffer[i] = uint32_t(palIdx) << 24;
+            continue;
+        }
         const auto& col = m_palette[palIdx];
-        uint8_t a = m_hasAlphaStream ? m_alphaSurface[i] : (palIdx == 0 ? 0 : 255);
+        const bool clear=palIdx==0 || (m_clearBackgroundIndexOne && palIdx==1);
+        uint8_t a = m_hasAlphaStream ? m_alphaSurface[i] : (clear ? 0 : 255);
 
         // Format RGBA32: (R | G<<8 | B<<16 | A<<24)
         m_rgbaBuffer[i] = static_cast<uint32_t>(col.r) |
@@ -474,6 +657,9 @@ void DeltaAnimation::render(SDL_Renderer* renderer, int posX, int posY) {
     uint8_t modAlpha = static_cast<uint8_t>(std::clamp(m_alpha, 0.0f, 255.0f));
     if (modAlpha == 0) return;
 
+    // Black-backed light effects fade into the scene at their edges.
+    const bool glow=m_clearBackgroundIndexOne && !m_maskTarget && !m_inheritedPresentation;
+    SDL_SetTextureBlendMode(m_texture, glow ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
     SDL_SetTextureAlphaMod(m_texture, modAlpha);
     SDL_Rect dstRect = {posX, posY, m_width, m_height};
     SDL_RenderCopy(renderer, m_texture, nullptr, &dstRect);

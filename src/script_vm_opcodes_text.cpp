@@ -115,9 +115,14 @@ void ScriptVM::executeTextOpcode(const RldOpcode& op) {
         }
 
         case 0x1C: { // DIALOGUE
+            // v3 supplies the sixth print parameter explicitly. All observed
+            // records keep the same sentinel used implicitly by v1 and v2.
+            if(op.parameterVersion==3 && (op.args.size()!=13 || op.args[12]!=-1))
+                std::cerr<<"[ScriptVM] "<<m_currentScriptPath<<':'<<m_ip<<" unsupported 1C v3 print extension\n";
             std::string spk = (op.strs.empty() || isNarrationSpeaker(op.strs[0])) ? "" : op.strs[0];
             std::string txt = (op.strs.size() > 1) ? cleanFurigana(op.strs[1]) : "";
             int voiceId = (op.args.size() > 1) ? op.args[1] : -1;
+            if(EngineConfig::instance().legacyRetouch)voiceId=-1; // message numbers only in this unvoiced release
             if(!m_charMgr.isVoiceAllowed(op.args.empty()?-1:op.args[0]))voiceId=-1;
 
             const auto encoding = EngineConfig::instance().rldEncodingFor(m_currentScriptPath);
@@ -133,7 +138,11 @@ void ScriptVM::executeTextOpcode(const RldOpcode& op) {
 
             m_dialogue.clearTextRemainingMs=m_dialogue.clearTextDurationMs=0;
             m_dialogue.speaker = spk;
-            setDialoguePages(txt);
+            // ClearCS prints a name followed by a newline in styles without
+            // a separate name area. Keep history and read tracking independent.
+            if(EngineConfig::instance().clearCS() && !spk.empty() && m_textboxUI.inlineSpeaker())
+                setDialoguePages(spk+"\n"+txt);
+            else setDialoguePages(txt);
             m_dialogue.voiceId = voiceId;
             m_dialogue.textboxVisible = true;
 
@@ -192,9 +201,25 @@ void ScriptVM::executeTextOpcode(const RldOpcode& op) {
         }
 
         case 0x48: { // messageFrame: change definition, retain font override
-            if(!op.args.empty()) {
-                const int requested=op.args[0];
+            int requested=-1, closeOverride=-1;
+            if(op.parameterVersion==2 && !op.strs.empty()){
+                try {
+                    const auto fields=vm_detail::definitionFields(op.strs[0]);
+                    if(fields.size()!=2)throw std::runtime_error("expected two style fields");
+                    requested=m_gameState.evaluateScriptValue(fields[0]);
+                    closeOverride=std::stoi(fields[1]);
+                }catch(const std::exception& e){
+                    std::cerr<<"[ScriptVM] "<<m_currentScriptPath<<':'<<m_ip<<" 48 v2: "<<e.what()<<'\n';
+                    ++m_ip;break;
+                }
+            }else if(!op.args.empty()){
+                requested=op.args[0];
+                if(op.parameterVersion>=1 && op.args.size()>1)closeOverride=op.args[1];
+            }else{++m_ip;break;}
+            {
                 const int style=m_textboxUI.resolveStyleId(requested);
+                if(EngineConfig::instance().legacyRetouch && op.args.size()>2 && op.args[2])
+                    m_textboxUI.setPreferredStyle(style);
                 const bool showing=m_dialogue.textboxVisible;
                 // Original does nothing for a visible frame already using the
                 // requested id; -1 explicitly refreshes the current definition.
@@ -203,8 +228,7 @@ void ScriptVM::executeTextOpcode(const RldOpcode& op) {
                         m_dialogue.speaker.clear();clearDialogueText();
                         m_dialogue.clearTextRemainingMs=m_dialogue.clearTextDurationMs=0;
                     }
-                    const int closeMs=op.parameterVersion>=1&&op.args.size()>1&&op.args[1]>=0?
-                        op.args[1]:std::max(0,m_gameState.getR(22));
+                    const int closeMs=closeOverride>=0?closeOverride:std::max(0,m_gameState.getR(22));
                     if(showing&&closeMs>0) {
                         m_pendingMessageStyle=style;
                         m_messageStyleCloseMs=closeMs;

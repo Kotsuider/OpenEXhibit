@@ -1,4 +1,5 @@
 #include "original_save_metadata.h"
+#include "project_paths.h"
 #include "save_text_codec.h"
 #include <filesystem>
 #include <fstream>
@@ -73,11 +74,12 @@ OriginalSaveDatabase OriginalSaveDatabase::read(const std::string& path,size_t e
     OriginalSaveDatabase result;result.path=path;
     try {
         std::error_code ec;
-        const bool exists=std::filesystem::exists(path,ec);
+        const auto metaPath=utf8Path(path);
+        const bool exists=std::filesystem::exists(metaPath,ec);
         if(ec)throw std::runtime_error("cannot inspect metadata path: "+ec.message());
         if(!exists)return result;
         result.state=State::Invalid;
-        std::ifstream input(path,std::ios::binary|std::ios::ate);
+        std::ifstream input(metaPath,std::ios::binary|std::ios::ate);
         if(!input)throw std::runtime_error("cannot open metadata file");
         const auto length=input.tellg();
         if(length<0||length>64*1024*1024)throw std::runtime_error("invalid metadata file size");

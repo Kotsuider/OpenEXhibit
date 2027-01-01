@@ -38,11 +38,18 @@ void openDebugConsole(bool enabled, bool allocate) {
 }
 
 int main(int argc, char* argv[]) {
+    bool bridge=false;
     std::string gameRoot=".",userRoot,script;
     for(int i=1;i<argc;++i) {
         const std::string arg=argv[i];
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+        if(arg=="--debug-bridge"){bridge=true;continue;}
+#endif
         if(arg=="--help") {
             openDebugConsole(true, false);
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+            std::cout<<"--debug-bridge starts paused with a local inspection pipe\n";
+#endif
             std::cout<<"Usage: OpenEXhibit [--game DIRECTORY] [--user-data DIRECTORY] [SCRIPT.rld]\n";
             return 0;
         }
@@ -115,7 +122,7 @@ int main(int argc, char* argv[]) {
         engine.changeScene(std::make_unique<OpenEXhibit::ScriptVM>(bootScript));
     }
 
-    engine.run();
+    engine.run(bridge);
     engine.shutdown();
 
     return 0;

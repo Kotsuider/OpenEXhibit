@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <cstdint>
 #include <vector>
 #include <map>
 #include "project_paths.h"
@@ -26,6 +27,8 @@ public:
     bool modernRule{false}; // Soft mask edge instead of the native threshold reveal
     bool modernAnimation{false}; // Continuous UI fades and subpixel layer movement
     RldEncoding rldEncodingFor(const std::string& path) const;
+    std::map<std::string,uint32_t> layerImages;
+    bool legacyRetouch{false}; // Legacy PC resources and generated scenario definitions
     bool enhancedSaves{false}; // save_mode=original|enhanced; quick saves are independent
     int storyRegisterCount{2048}, textRegisterCount{256};
     int characterCount{100};
@@ -34,7 +37,16 @@ public:
     int messageCount{48000}, localRegisterCount{20};
     std::string scenarioModule{"sc00.dll"};
     std::string className{"Clear"};
+    bool clearCS() const {
+        if(className.size()!=7)return false;
+        for(size_t i=0;i<7;++i)if((className[i]|32)!="clearfd"[i])return false;
+        return true;
+    }
+    int nativeActorBase() const { return clearCS()?100:29; }
+    int nativeActorCount() const { return clearCS()?5:4; }
 
+    // Supplemental CP932 glyphs, configured independently of the text font.
+    std::string eudcPath;
     // Font settings (from OpenExHIBIT.ini)
     std::string fontPath;                     // Main/default font override (replaces OUCTSfontD1.ttf if set)
     std::string dialogueFontPath;             // Specific dialogue textbox font override

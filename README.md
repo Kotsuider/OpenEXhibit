@@ -12,6 +12,16 @@ options for translations, text rendering, saves and smoother graphics.
 You must provide your own game files. Game assets, original binaries, fonts,
 translations and saves are not included.
 
+## Playable games
+
+| Game | Compatibility | Current scope |
+| --- | --- | --- |
+| Clear (2007) | Full | Reference game for the engine. |
+| Clear Crystal Stories | 80% | Playable. Some commands in this engine revision still need investigation. |
+| Sorairo no Organ (空色の風琴, PC) | ~60% | Early scenes and choices are playable with converted RLD scripts. Full routes remain unverified. |
+
+These ratings describe playability. See [compatibility notes](docs/COMPATIBILITY.md) for setup requirements and known limits.
+
 ## Features
 
 - RLD scenario VM, registers, conditions, calls, dialogue and choices.
@@ -58,6 +68,7 @@ existing translation configuration without merging its settings.
 
 - [Configuration and translation support](docs/CONFIGURATION.md)
 - [Save modes](docs/SAVES.md)
+- [Windows debug bridge, breakpoints and capture](docs/DEBUG_BRIDGE.md)
 - [Project structure and ownership](docs/ARCHITECTURE.md)
 - [Formats and opcode parameter order](docs/opcodes/FORMAT.md)
 - [Contributing](CONTRIBUTING.md) and [publication layout](docs/REPOSITORY.md)

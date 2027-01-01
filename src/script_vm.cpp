@@ -91,11 +91,16 @@ bool ScriptVM::loadScript(const std::string& scriptName) {
     m_handycamHistory={};m_handycamTexture.reset();m_handycamLastRect={-1,-1,-1,-1};
     m_backgroundWait={};
     m_sceneExit={};
+    if(!EngineConfig::instance().clearCS()){m_clipView.reset();m_clipMasks.clear();}
+    m_scriptTimer={};m_pendingSlot=-1;m_deferredLoad=false;
+    m_characterEnterBatch={};
     m_sceneOffsetX=m_sceneOffsetY=0; // An enterBackup may be consumed by the next script.
     m_layerDraw={};
     m_syncDeltaPhase=0;m_syncDeltaSlot=-1;
     m_currentScriptPath = resolved;
     if(fs::path(resolved).stem()=="title"||fs::path(resolved).stem()=="start"){
+        m_clipView.reset();m_clipMasks.clear();
+        m_charMgr.setColorFilter(0,0,true);
         m_handycam.clear();m_galleryViewer={};
         m_stillWork={};m_uiLayerMgr.stopBlink(0,false);m_uiLayerMgr.stopBlink(1,false);
         for(int slot=0;slot<10;++slot)m_uiLayerMgr.exitFadeGroup(slot,false);
@@ -147,6 +152,9 @@ bool ScriptVM::loadScript(const std::string& scriptName) {
 }
 
 void ScriptVM::resetTransientSceneForLoad(){
+    m_clipView.reset();m_clipMasks.clear();
+    m_scriptTimer={};m_characterEnterBatch={};m_deferredLoad=false;m_pendingSlot=-1;
+    m_charMgr.setColorFilter(0,0,true);
     m_dialogPurpose=DialogPurpose::Quit;m_dialogResultRegister=-1;
     m_handycamHistory={};m_handycamTexture.reset();m_handycamLastRect={-1,-1,-1,-1};
     m_backgroundWait={};
@@ -241,7 +249,7 @@ void ScriptVM::flushMessageReads(){
 
 bool ScriptVM::init(Engine* engine) {
     m_engine = engine;
-    m_uiLayerMgr.setExternalSurfaceRenderer([this](SDL_Renderer* r,const UILayer& l,int x,int y){return renderDeltaSurface(r,l,x,y);});
+    m_uiLayerMgr.setExternalSurfaceRenderer([this](SDL_Renderer* r,const UILayer& l,int x,int y){return renderDeltaSurface(r,l,x,y)||renderClippedLayer(r,l,x,y);});
     SDL_Renderer* renderer = m_engine->getRenderer();
 
     // Recover snapshot/index/S7 together before reading system registers. Reading
@@ -394,12 +402,18 @@ bool ScriptVM::init(Engine* engine) {
     TTF_Font* dlgFont = m_dialogueFont ? m_dialogueFont : m_font;
     m_textboxUI.init(renderer, dlgFont, m_jpFont, &m_engine->getAudioManager(), &m_gameState, resolvePath("rld/def.rld"), m_historyFont);
 
+    if(!EngineConfig::instance().legacyRetouch)
+        m_gameState.setScriptR(77,m_textboxUI.currentStyleId());
+
     // Definitions are needed even when entering a scenario directly.
     RldScript definitions;
     if(definitions.loadFromFile(resolvePath("rld/def.rld"))) {
         const auto savedIp=m_ip;
         for(const auto& definition:definitions.getOpcodes()) {
-            if(definition.op==0x46)executeAudioOpcode(definition);
+            if(definition.op==0x0B && !definition.strs.empty()){
+                const auto& call=definition.strs.front();
+                if(call.rfind("30,",0)==0 || call.rfind("38,",0)==0)executeSystemOpcode(definition);
+            }else if(definition.op==0x46)executeAudioOpcode(definition);
             else if(definition.op==0x47 || definition.op==0x6B)executeSystemOpcode(definition);
         }
         m_ip=savedIp;
@@ -512,6 +526,8 @@ void ScriptVM::stepInstruction() {
         case 0x48:
             executeTextOpcode(op);
             return;
+        case 0xC0:
+        case 0xC1:
         case 0x0B:
         case 0x0C:
         case 0x41:
@@ -548,6 +564,10 @@ void ScriptVM::stepInstruction() {
         case 0x4A:
         case 0x4B:
         case 0x4C:
+        case 0xA7:
+        case 0xA0:
+        case 0xA2:
+        case 0x86:
         case 0x4E:
         case 0x4F:
         case 0x50:
@@ -612,6 +632,7 @@ void ScriptVM::stepInstruction() {
 // Update Loop
 // -------------------------------------------------------------
 void ScriptVM::shutdown() {
+    m_clipTarget.reset();m_clipScratch.reset();m_clipMasks.clear();
     m_drawZoom={};m_handycamTexture.reset();m_handycamHistory={};
     flushMessageReads();
     if (m_sceneSnapshot) SDL_DestroyTexture(m_sceneSnapshot);

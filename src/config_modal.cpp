@@ -2,6 +2,7 @@
 #include "sailfish_presentation.h"
 #endif
 #include "config_modal.h"
+#include "project_paths.h"
 #include "engine_config.h"
 #include "gyu_loader.h"
 #include "rld_script.h"
@@ -113,7 +114,7 @@ void ConfigModal::parse(const std::string& definition,int version){
     m_exit=masked(h[16],m_exit.rect,"#exit");
     for(int page=0;page<4;++page){
         auto v=split(sections[page+1],',');
-        const size_t expected[]={version?147u:144u,42u,438u,36u};
+        const size_t expected[]={version?147u:144u,version==2?44u:42u,438u,36u};
         if(v.size()!=expected[page])throw std::runtime_error("invalid Config page "+std::to_string(page));
         auto content=readImage(v,0,m_background.rect.x,m_background.rect.y);m_pages.push_back(content);
         // Item coordinates are relative to the main frame, not to page artwork.
@@ -160,14 +161,37 @@ void ConfigModal::parse(const std::string& definition,int version){
         }
     }
 }
-bool ConfigModal::init(SDL_Renderer* renderer,TTF_Font*,AudioManager* audio,GameState* state){
+bool ConfigModal::init(SDL_Renderer* renderer,TTF_Font* font,AudioManager* audio,GameState* state){
     shutdown();m_renderer=renderer;m_audio=audio;m_state=state;
+    m_simpleFont=nullptr;
+    m_currentTab=0;
+    if(EngineConfig::instance().legacyRetouch && font && state) {
+        m_simpleFont=font;
+        m_currentTab=2;
+        m_exit.rect={550,151,72,36};
+        for (int i=0;i<6;++i) {
+            Control c;
+            c.page=2;
+            c.image.rect={332,206+i*42,270,32};
+            if (i<4) {
+                c.slider=true;
+                c.maximum=i==3?120:256;
+                c.reg=i==3?12:32+i*3;
+                c.item=i==3?17:2+i*4;
+            } else if (i==4) c.flag=120;
+            else c.fullscreen=true;
+            m_controls.push_back(c);
+        }
+        m_valid=true;
+        sync();
+        return true;
+    }
     try{
         RldScript script;
         if(!script.loadFromFile(EngineConfig::instance().resolvePath("rld/def.rld")))throw std::runtime_error("def.rld unavailable");
         for(const auto& op:script.getOpcodes())if(op.op==0x28&&!op.strs.empty()){
-            // Header version 1 adds fullscreen; the original also accepts v0.
-            parse(op.strs[0],split(split(op.strs[0],';').at(1),',').size()==147?1:0);
+            // v2 extends the second page after the two sliders.
+            parse(op.strs[0],op.parameterVersion);
             m_valid=true;sync();return true;
         }
         throw std::runtime_error("Config 0x28 is not defined");
@@ -257,7 +281,7 @@ void ConfigModal::save(){
 
     if(m_dirty.empty()||!m_state)return;
     const auto& cfg=EngineConfig::instance();const std::string filename=cfg.className+".system.dat";
-    const bool systemExists=std::filesystem::exists(cfg.getUserPath(filename));
+    const bool systemExists=std::filesystem::exists(utf8Path(cfg.getUserPath(filename)));
     auto bytes=systemExists?readSaveBytes(cfg.getUserPath(filename)):std::vector<uint8_t>{};
     if(!systemExists){
         const auto& regs=m_state->getAllRegisters();const uint32_t length=6,count=uint32_t(regs.size());
@@ -314,8 +338,48 @@ void ConfigModal::handleEvent(const SDL_Event& ev){
     for(size_t i=0;i<m_tabs.size();++i)if(SDL_PointInRect(&p,&m_tabs[i])){m_currentTab=int(i);m_drag=-1;return;}
     for(size_t i=0;i<m_controls.size();++i){auto& c=m_controls[i];if(c.page!=m_currentTab||!SDL_PointInRect(&p,&c.image.rect))continue;if(c.slider){m_drag=int(i);drag(c,p.x);}else click(c);return;}
 }
+void ConfigModal::renderSimple(SDL_Renderer* renderer) {
+    const auto alpha=Uint8(m_alpha*255);
+    SDL_BlendMode previous;
+    SDL_GetRenderDrawBlendMode(renderer,&previous);
+    SDL_SetRenderDrawBlendMode(renderer,SDL_BLENDMODE_BLEND);
+    auto fill=[&](SDL_Rect r,int red,int green,int blue){
+        SDL_SetRenderDrawColor(renderer,red,green,blue,alpha);
+        SDL_RenderFillRect(renderer,&r);
+    };
+    auto label=[&](int x,int y,const std::string& value){
+        auto* surface=TTF_RenderUTF8_Blended(m_simpleFont,value.c_str(),{249,245,231,255});
+        if(!surface)return;
+        auto* texture=SDL_CreateTextureFromSurface(renderer,surface);
+        if(texture){
+            SDL_SetTextureAlphaMod(texture,alpha);
+            SDL_Rect rect{x,y,surface->w,surface->h};
+            SDL_RenderCopy(renderer,texture,nullptr,&rect);
+            SDL_DestroyTexture(texture);
+        }
+        SDL_FreeSurface(surface);
+    };
+    fill({162,136,476,348},184,154,120);
+    fill({164,138,472,344},30,36,54);
+    label(182,156,"設定");
+    fill(m_exit.rect,67,84,107);
+    label(552,157,"閉じる");
+    const char* names[]={"音楽","環境音","効果音","自動送り","未読スキップ","全画面"};
+    for (int i=0;i<6;++i){
+        auto& c=m_controls[i];
+        const auto& r=c.image.rect;
+        label(182,r.y+4,names[i]);
+        fill(r,52,65,88);
+        if (c.slider) fill({r.x,r.y,r.w*c.value/c.maximum,r.h},52,113,136);
+        label(r.x+8,r.y+4,c.slider?std::to_string(c.value):(c.value?"ON":"OFF"));
+        if (m_hover==i) fill({r.x,r.y+r.h-2,r.w,2},245,207,156);
+    }
+    SDL_SetRenderDrawBlendMode(renderer,previous);
+}
+
 void ConfigModal::render(SDL_Renderer* renderer){
     if(!m_active)return;
+    if(m_simpleFont){renderSimple(renderer);return;}
     for(const auto& entry:m_textures)SDL_SetTextureAlphaMod(entry.second,Uint8(m_alpha*255));
     auto draw=[&](const Image& i){if(i.texture)SDL_RenderCopy(renderer,i.texture,nullptr,&i.rect);};
     draw(m_background);draw(m_pages[m_currentTab]);

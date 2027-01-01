@@ -1,0 +1,8 @@
+[
+  {"cmd":"pause"},
+  {"cmd":"inspect"},
+  {"cmd":"screenshot","name":"research/captures/before"},
+  {"cmd":"record","name":"research/captures/clip","duration_ms":3000,"fps":30},
+  {"cmd":"screenshot","name":"research/captures/after"},
+  {"cmd":"inspect"}
+]

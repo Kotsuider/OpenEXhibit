@@ -24,6 +24,7 @@ struct TextboxStyle {
     int fontSize{24};
     int lineHeight{36};
     int rubyOffset{0};
+    bool suppressSpeaker{};
     int frameMode{1}; // 0=color, 1=image, 2=blank black frame
     SDL_Color frameColor{0,0,0,255};
     std::string fontName, speakerFontName;
@@ -187,11 +188,15 @@ public:
     int resolveStyleId(int requested) const;
     int selectStyle(int requested);
     int currentStyleId() const { return m_currentStyle.id; }
+    bool inlineSpeaker() const {
+        return !m_currentStyle.suppressSpeaker &&
+               (m_currentStyle.speakerRect.w<=0 || m_currentStyle.speakerRect.h<=0);
+    }
     // UxLocalCtrl enter/leave is reference-counted, separate from the frame.
     void setControlsView(bool show);
     void restoreControlsDepth(int depth);
     int controlsDepth() const { return m_controlsDepth; }
-    bool areControlsVisible() const { return m_controlsDepth == 0; }
+    bool areControlsVisible() const { return m_controlsDepth == 0 && (!m_pcControlPlate || m_currentStyle.id<2); }
     void finishControlsFade() { m_controlsOpacity = areControlsVisible() ? 1.0f : 0.0f; }
 
     // Backlog (history log) menu — opened with the Back button (action 32).
@@ -225,7 +230,8 @@ public:
     void addBacklogEntry(const std::string& speaker, const std::string& text, int voiceId);
     void openQuestion(const std::vector<std::pair<int, std::string>>& options);
     int handleQuestionEvent(const SDL_Event& event);
-    void renderQuestion(SDL_Renderer* renderer);
+    void renderQuestion(SDL_Renderer* renderer, const std::string& title);
+    void setPreferredStyle(int id) { if(hasStyle(id))m_legacyPreferredStyle=id; }
     void closeQuestion();
     const std::vector<std::pair<int,std::string>>& questionOptions() const { return m_questionOptions; }
     void showQuickSaveNotice(int slot);
@@ -271,6 +277,7 @@ private:
 
     TextboxStyle m_currentStyle;
     std::map<int, TextboxStyle> m_styles;
+    SDL_Texture* m_pcControlPlate{};
     SDL_Texture* m_plateTexture{nullptr};
     std::map<std::string,TTF_Font*> m_styleFonts; // Owned, never mutate borrowed fonts.
 
@@ -285,7 +292,15 @@ private:
     bool m_skipMode{false};
     int m_currentVoiceId{-1};
     std::vector<std::pair<int, std::string>> m_questionOptions;
+    int m_legacyPreferredStyle{1};
     int m_questionHover{0};
+    SDL_Texture* m_questionParts[3]{};
+    SDL_Texture* m_questionRows[3]{};
+    bool m_quickMasked{};
+    SDL_Texture* m_questionQuick{};
+    bool m_questionQuickDown{};
+    bool m_questionQuickHover{};
+    TTF_Font* m_questionFonts[2]{};
     int m_questionPressed{-1};
     std::string m_questionPlatePath, m_questionItemPath;
     SDL_Texture* m_questionPlate{nullptr};
@@ -317,6 +332,9 @@ private:
     float m_saveNoticeMs{0};
 
     // Prompt cursor
+    TTF_Font* m_symbols{};
+    TTF_Font* m_historySymbols{};
+    bool m_cursorSheet{};
     SDL_Texture* m_promptCursorTex{nullptr};
     float m_promptCursorTimerMs{0.0f};
 

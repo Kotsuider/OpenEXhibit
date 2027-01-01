@@ -6,6 +6,7 @@
 #include "gyu_loader.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -14,8 +15,186 @@
 namespace OpenEXhibit {
 using namespace vm_detail;
 
+void ScriptVM::setClipView(const RldOpcode& op,bool restoring){
+    const auto c=definitionFields(op.strs.at(0));
+    if(c.size()!=(op.parameterVersion?11u:9u))throw std::runtime_error("invalid clip view");
+    const int ms=restoring?0:std::max(0,std::stoi(c[1])), flags=std::stoi(c[3]);
+    const int width=m_engine->getLogicalWidth(),height=m_engine->getLogicalHeight();
+    int x=std::stoi(c[5]),y=std::stoi(c[6]),w=std::stoi(c[7]),h=std::stoi(c[8]);
+    if(flags&4){
+        const auto& actors=m_charMgr.getActiveCharacters();
+        const auto it=actors.find(x);
+        if(it==actors.end() || !it->second.visible)return;
+        const auto& actor=it->second;
+        const auto pos=m_charMgr.characterPosition(x);
+        const int scale=std::clamp(y,1,1024);
+        w=std::max(1,width*scale/1024);h=std::max(1,height*scale/1024);
+        const int cx=c.size()>9?std::stoi(c[9]):-12345,cy=c.size()>10?std::stoi(c[10]):-12345;
+        // The override belongs to the actor and survives subsequent zooms.
+        if(flags&16)m_charMgr.setFocus(x,-12345,-12345);
+        else if(cx!=-12345 || cy!=-12345)m_charMgr.setFocus(x,cx,cy);
+        const bool face=actor.faceCount>=2;
+        int focusX=face?actor.faceX+actor.faceW/2:actor.bodyW/2-actor.poseCorrectX;
+        int focusY=face?actor.faceY+actor.faceH/2:actor.bodyH/4;
+        if(actor.poseFocusX!=-12345)focusX=actor.poseFocusX;
+        if(actor.poseFocusY!=-12345)focusY=actor.poseFocusY;
+        if(actor.focusX!=-12345)focusX=actor.focusX;
+        if(actor.focusY!=-12345)focusY=actor.focusY;
+        x=std::clamp(pos.first+focusX-w/2,0,width-w);
+        y=std::clamp(pos.second+focusY-h/2,0,height-h);
+    }
+    m_clipLayer=std::stoi(c[2]);
+    if(!ms && !x && !y && w==width && h==height){m_clipView.reset();return;}
+    if(!m_clipView.hasCustomViewport())m_clipView.setViewport(0,0,float(width),float(height));
+    m_clipView.moveTo(float(x),float(y),float(w),float(h),ms,std::stoi(c[4]));
+    if((flags&1) && ms){m_waitTimerMs=ms;m_vmState=VmState::WaitingDelay;}
+}
+
+void ScriptVM::applySceneFilter(const RldOpcode& op,bool restoring){
+    if(op.op==0x86){
+        setClipView(op,restoring);
+        return;
+    }
+    if(op.op==0xA2){
+        const int slot=op.args.at(0);
+        removeClipMask(slot);
+        return;
+    }
+    const auto fields=definitionFields(op.strs.at(0));
+    if(op.op==0xA7){
+        const bool update=restoring || (std::stoi(fields.at(0))&1);
+        m_charMgr.setColorFilter(std::stoi(fields.at(1)),std::stoi(fields.at(2)),update);
+        return;
+    }
+    const int slot=std::stoi(fields.at(0));
+    ClipMask mask{std::stoi(fields.at(2)),std::stoi(fields.at(3)),{}};
+    if(unsigned(slot)>=8 || mask.first>mask.last || !GyuLoader::loadFromFile(fields.at(4),mask.image))
+        throw std::runtime_error("invalid clipper");
+    mask.path=fields.at(4);
+    // T3 bit 0 denotes an event clipper. The low command bits are separate.
+    mask.flags=(std::stoi(fields.at(1))>>6)&1;
+    if(restoring){m_clipMasks[slot]=std::move(mask);return;}
+    const int mode=std::stoi(fields.at(1))&3;
+    // Replacing a mask detaches it first. Existing layers retain their
+    // binding unless the command explicitly requests a reassignment.
+    for(const auto& [id,layer]:m_uiLayerMgr.layers()){
+        int binding=clipSlotFor(layer);
+        if(binding==slot)binding=-1;
+        if(id>=mask.first && id<=mask.last &&
+           (mode==3 || (mode==1 && binding<0) || (mode==2 && binding>=0)))binding=slot;
+        m_uiLayerMgr.setClipSlot(id,binding);
+    }
+    m_clipMasks[slot]=std::move(mask);
+}
+
+int ScriptVM::clipSlotFor(const UILayer& layer) const {
+    if(layer.clipSlot!=-2)return layer.clipSlot;
+    for(const auto& [slot,mask]:m_clipMasks)
+        if(layer.layerId>=mask.first && layer.layerId<=mask.last)return slot;
+    return -1;
+}
+
+void ScriptVM::removeClipMask(int slot){
+    for(const auto& [id,layer]:m_uiLayerMgr.layers()){
+        const int binding=clipSlotFor(layer);
+        if(slot==-1 || binding==slot)m_uiLayerMgr.setClipSlot(id,-1);
+    }
+    if(slot==-1)m_clipMasks.clear();
+    else m_clipMasks.erase(slot);
+}
+
+SceneFilters ScriptVM::captureFilters() const {
+    SceneFilters f;
+    f.known=true;f.view=m_clipView.snapshot();f.layer=f.view.custom?m_clipLayer:256;
+    f.color=m_charMgr.filterColor();f.strength=m_charMgr.filterStrength();
+    if(m_vmState==VmState::WaitingMenu && m_menuTimeout>=0){
+        const auto elapsed=scriptTicks()-m_menuStarted;
+        f.menuRemaining=elapsed>=Uint32(m_menuTimeout)?0:m_menuTimeout-int(elapsed);
+    }
+    std::ostringstream masks;
+    masks<<"8,1,0,0,"<<m_engine->getLogicalWidth()<<','<<m_engine->getLogicalHeight();
+    for(int slot=0;slot<8;++slot){
+        masks<<'|';
+        const auto it=m_clipMasks.find(slot);
+        if(it==m_clipMasks.end())continue;
+        const auto& m=it->second;
+        masks<<slot<<','<<m.first<<','<<m.last<<','<<m.path<<','<<m.flags;
+    }
+    f.masks=masks.str();
+    return f;
+}
+
+ScriptVM::ClipMasks ScriptVM::stageMasks(const SceneFilters& f) const {
+    ClipMasks masks;
+    if(!f.known)return masks;
+    Camera view;view.restore(f.view);
+    std::istringstream input(f.masks);
+    std::string record;
+    std::getline(input,record,'|');
+    while(std::getline(input,record,'|')){
+        if(record.empty())continue;
+        const auto fields=definitionFields(record);
+        if(fields.size()!=4 && fields.size()!=5)throw std::runtime_error("Invalid saved mask");
+        const int slot=std::stoi(fields[0]);
+        ClipMask m;
+        m.first=std::stoi(fields[1]);m.last=std::stoi(fields[2]);m.path=fields[3];
+        if(fields.size()==5)m.flags=std::stoi(fields[4]);
+        if(unsigned(slot)>=8||m.first>m.last||masks.count(slot)||m.path.find("..")!=std::string::npos||
+           m.path.find(':')!=std::string::npos||m.path.find_first_of("/\\")==0||
+           !GyuLoader::loadFromFile(m.path,m.image))throw std::runtime_error("Cannot restore saved clip mask");
+        masks.emplace(slot,std::move(m));
+    }
+    return masks;
+}
+
+void ScriptVM::applyFilters(const SceneFilters& f,bool native,ClipMasks masks){
+    if(!f.known){restoreSceneFilters();return;}
+    m_clipMasks=std::move(masks);
+    m_clipView.restore(f.view);m_clipLayer=f.layer;
+    m_charMgr.setColorFilter(f.color,f.strength,native);
+}
+
+// Recover the final declarations in the linear CS effects sequences. Discarded
+// masks must not be decoded again. Never dispatch script instructions on load.
+void ScriptVM::restoreSceneFilters(){
+    std::array<const RldOpcode*,8> masks{};
+    const RldOpcode *filter=nullptr,*view=nullptr;
+    for(size_t i=0;i<m_ip && i<m_script.size();++i){
+        const auto& op=m_script[i];
+        if(op.op==0x4E && op.parameterVersion==1 && !op.strs.empty()){
+            const uint32_t flags=uint32_t(std::strtoul(op.strs[0].c_str(),nullptr,10));
+            if(flags&(1u<<24))view=nullptr;
+            if(flags&(1u<<25))masks.fill(nullptr);
+            if(flags&(1u<<26))filter=nullptr;
+        }else if(op.op==0xA7)filter=&op;
+        else if(op.op==0x86)view=&op;
+        else if(op.op==0xA0 && !op.strs.empty()){
+            const auto slot=std::strtoul(op.strs[0].c_str(),nullptr,10);
+            if(slot<masks.size())masks[slot]=&op;
+        }else if(op.op==0xA2 && !op.args.empty()){
+            const int slot=op.args[0];
+            if(slot==-1)masks.fill(nullptr);
+            else if(unsigned(slot)<masks.size())masks[slot]=nullptr;
+        }
+    }
+    const auto restore=[&](const RldOpcode* op){
+        if(!op)return;
+        try{applySceneFilter(*op,true);}
+        catch(const std::exception& e){std::cerr<<"[ScriptVM] Filter restore: "<<e.what()<<'\n';}
+    };
+    restore(filter);
+    for(auto* mask:masks)restore(mask);
+    restore(view);
+}
+
 void ScriptVM::executeGraphicsOpcode(const RldOpcode& op) {
     switch (op.op) {
+        case 0x86: case 0xA0: case 0xA2: case 0xA7: {
+            try{
+                applySceneFilter(op,false);
+            }catch(const std::exception& e){std::cerr<<"[ScriptVM] "<<m_currentScriptPath<<':'<<m_ip<<" graphics "<<op.op<<": "<<e.what()<<'\n';}
+            ++m_ip;break;
+        }
         case 0x4A:
             try{beginBackgroundDraw(op);}catch(const std::exception& e){std::cerr<<"[ScriptVM] Draw: "<<e.what()<<'\n';}
             ++m_ip;break;
@@ -34,7 +213,18 @@ void ScriptVM::executeGraphicsOpcode(const RldOpcode& op) {
             ++m_ip;break;
 
         case 0x4E: {
-            if(op.args.size()>=5)beginSceneExit(op);
+            if(op.parameterVersion==1 && !op.strs.empty()){
+                try {
+                    const auto c=definitionFields(op.strs.front());
+                    if(c.size()!=6) throw std::runtime_error("expected six fade fields");
+                    RldOpcode fade{};
+                    fade.parameterVersion=1;
+                    fade.args={std::stoi(c[2]),std::stoi(c[0]),std::stoi(c[3]),std::stoi(c[4]),std::stoi(c[5]),std::stoi(c[1])};
+                    beginSceneExit(fade);
+                }catch(const std::exception& e){
+                    std::cerr<<"[ScriptVM] "<<m_currentScriptPath<<':'<<m_ip<<" 4E v1: "<<e.what()<<'\n';
+                }
+            }else if(op.args.size()>=5)beginSceneExit(op);
             else std::cerr<<"[ScriptVM] Incomplete scene fade-out\n";
             ++m_ip;break;
         }
@@ -118,7 +308,8 @@ void ScriptVM::executeGraphicsOpcode(const RldOpcode& op) {
                 if (parts.size() >= 8) {
                     try {
                         int mode = std::stoi(parts[0]);
-                        int layerId = std::stoi(parts[1]);
+                        const bool cs=EngineConfig::instance().clearCS();
+                        int layerId = cs?m_gameState.evaluateScriptValue(parts[1]):std::stoi(parts[1]);
                         int x = std::stoi(parts[4]);
                         int y = std::stoi(parts[5]);
                         int w = std::stoi(parts[6]);
@@ -158,17 +349,28 @@ void ScriptVM::executeGraphicsOpcode(const RldOpcode& op) {
                                 }
                             }
                         } else if (parts.size() >= 21) {
-                            // Mode 0: Image Layer
+                            // Mode 0 resolves an image ID. Mode 2 supplies a path.
                             std::string tex = parts[20];
                             if ((tex.empty() || tex == "*") && parts.size() > 2) {
                                 try {
-                                    int imgId = std::stoi(parts[2]);
+                                    int imgId = cs?m_gameState.evaluateScriptValue(parts[2]):std::stoi(parts[2]);
                                     if (imgId > 0) {
                                         tex = findBgPath(imgId);
                                     }
                                 } catch (...) {}
                             }
                             m_uiLayerMgr.createLayer(layerId, x, y, w, h, tex, m_engine ? m_engine->getRenderer() : nullptr, fadeMs, false);
+                            if(const auto* layer=m_uiLayerMgr.getLayer(layerId);
+                               EngineConfig::instance().legacyRetouch && !op.args.empty() && layer && layer->texture){
+                                m_charMgr.hideCharacter(op.args[0],fadeMs);
+                                if(fadeMs){m_waitTimerMs=int(fadeMs);m_vmState=VmState::WaitingDelay;}
+                            }
+                        }
+                        if(cs){
+                            // A new layer picks the lowest matching slot once.
+                            // Preserve even an unbound result across Quick/Enhanced loads.
+                            if(const auto* layer=m_uiLayerMgr.getLayer(layerId))
+                                m_uiLayerMgr.setClipSlot(layerId,clipSlotFor(*layer));
                         }
                         if(mode==1 && parts.size()>18)m_uiLayerMgr.setPairedSurface(layerId,(std::stoi(parts[18])&15)==2);
                         // Both modes enable the layer without a redraw request.
@@ -196,7 +398,8 @@ void ScriptVM::executeGraphicsOpcode(const RldOpcode& op) {
                 size_t comma = op.strs[0].find(',');
                 std::string idStr = (comma != std::string::npos) ? op.strs[0].substr(0, comma) : op.strs[0];
                 try {
-                    layerId = std::stoi(idStr);
+                    layerId = EngineConfig::instance().clearCS() && op.parameterVersion==1
+                        ?m_gameState.evaluateScriptValue(idStr):std::stoi(idStr);
                     if (comma != std::string::npos) {
                         int f = std::stoi(op.strs[0].substr(comma + 1));
                         if (f > 0) fadeMs = static_cast<uint32_t>(f);
@@ -205,6 +408,10 @@ void ScriptVM::executeGraphicsOpcode(const RldOpcode& op) {
             }
             if (layerId >= 0) {
                 m_uiLayerMgr.destroyLayer(layerId, fadeMs);
+                if(EngineConfig::instance().legacyRetouch && op.args.size()>=3){
+                    if(op.args[2]>=0)m_charMgr.fadeCharacterSurface(op.args[2],true,fadeMs);
+                    if(fadeMs){m_waitTimerMs=int(fadeMs);m_vmState=VmState::WaitingDelay;}
+                }
             }
             m_ip++;
             break;

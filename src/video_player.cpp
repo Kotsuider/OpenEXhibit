@@ -67,15 +67,24 @@ bool VideoPlayer::open(const std::string& filepath, SDL_Renderer* renderer) {
     }
 
     const std::string resolvedPath = EngineConfig::instance().resolvePath(filepath);
-    std::ifstream input(resolvedPath, std::ios::binary);
+    std::ifstream input(utf8Path(resolvedPath), std::ios::binary);
     unsigned char header[4]{};
     input.read(reinterpret_cast<char*>(header), 4);
     const bool programStream = header[0] == 0 && header[1] == 0 && header[2] == 1 && header[3] == 0xBA;
+    auto openPlm = [&](bool program) -> plm_t* {
+#ifdef _WIN32
+        FILE* fp = _wfopen(utf8Path(resolvedPath).c_str(), L"rb");
+        if (!fp) return nullptr;
+        return program ? plm_create_with_file(fp, 1) : nullptr;
+#else
+        return program ? plm_create_with_filename(resolvedPath.c_str()) : nullptr;
+#endif
+    };
     if (programStream) {
-        m_impl->program = plm_create_with_filename(resolvedPath.c_str());
+        m_impl->program = openPlm(true);
         if (!m_impl->program) return false;
         plm_set_audio_enabled(m_impl->program, FALSE);
-        m_impl->audioProgram = plm_create_with_filename(resolvedPath.c_str());
+        m_impl->audioProgram = openPlm(true);
         if (m_impl->audioProgram) {
             plm_set_video_enabled(m_impl->audioProgram, FALSE);
             const int rate = plm_get_samplerate(m_impl->audioProgram);
@@ -98,7 +107,12 @@ bool VideoPlayer::open(const std::string& filepath, SDL_Renderer* renderer) {
         m_impl->height = plm_get_height(m_impl->program);
         m_impl->framerate = plm_get_framerate(m_impl->program);
     } else {
+#ifdef _WIN32
+        FILE* fp = _wfopen(utf8Path(resolvedPath).c_str(), L"rb");
+        m_impl->buffer = fp ? plm_buffer_create_with_file(fp, 1) : nullptr;
+#else
         m_impl->buffer = plm_buffer_create_with_filename(resolvedPath.c_str());
+#endif
         if (!m_impl->buffer) return false;
         m_impl->video = plm_video_create_with_buffer(m_impl->buffer, TRUE);
         if (!m_impl->video) { plm_buffer_destroy(m_impl->buffer); m_impl->buffer = nullptr; return false; }

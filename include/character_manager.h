@@ -33,6 +33,7 @@ struct NativeCharacterInfo {
 };
 
 struct CharacterState {
+    int filterColor{},filterStrength{};
     int charId{-1};
     int poseId{-1};
     int faceId{-1};
@@ -56,6 +57,7 @@ struct CharacterState {
     int offsetX{0};
     int offsetY{0};
     int enterOffsetX{0}, enterOffsetY{0};
+    int poseFocusX{-12345},poseFocusY{-12345},focusX{-12345},focusY{-12345};
     int poseCorrectX{0}, poseCorrectY{0};
     int effectKind{-1}, effectValue{-12345};
     int surfaceBuffers[3]{-1,-1,-1};
@@ -137,6 +139,14 @@ public:
     void setCharacter(int charId, int poseId, int faceId, int slot, uint32_t fadeMs = 0, int layerHint = -1);
     void hideCharacter(int charId, uint32_t fadeMs = 0);
     uint32_t enterCharacter(const std::vector<int32_t>& args, uint32_t fadeMs, uint32_t moveMs);
+    void enableFiveActorBatch(){m_drawCapacity=5;}
+    int filterColor() const {return m_filterColor;}
+    int filterStrength() const {return m_filterStrength;}
+    void setFocus(int id,int x,int y){
+        auto it=m_activeChars.find(id);
+        if(it!=m_activeChars.end()){it->second.focusX=x;it->second.focusY=y;}
+    }
+    void setColorFilter(int color,int strength,bool updateExisting);
     void applyCharacterPalette(int charId, int color);
     void setStillHidden(int charId,bool hidden);
     void cancelSurfaceFade(int id) { auto it=m_activeChars.find(id);if(it!=m_activeChars.end()){it->second.isFading=false;it->second.hideOnFadeComplete=false;} }
@@ -149,7 +159,7 @@ public:
     void restoreStillCharacters(const std::vector<NativeCharacterInfo>& saved);
     bool prefetchPose(int charId, int poseId);
     void prepareCharacterHidden(int charId);
-    void slideCharacterOut(int charId, int targetSlot, uint32_t durationMs);
+    void slideCharacterOut(int charId, int targetSlot, uint32_t durationMs,int curve=0,int fade=-1);
     void fadeCharacterSurface(int charId, bool shown, uint32_t durationMs);
     void fadeCharacterCoverage(int charId, int coverage, uint32_t durationMs);
     void clearAll();
@@ -182,12 +192,15 @@ private:
     std::pair<int,int> m_preloadKey{};
     std::set<std::pair<int,int>> m_loadedPoses;
     bool m_highQuality{false};
+    int m_filterColor{},m_filterStrength{};
+    int m_drawCapacity{4};
     struct PoseDef {
         int layerGroup{2};
         int faceCount{1};
         int faceX{0};
         int faceY{0};
         int correctX{0}, correctY{0}, groupId{-1};
+        int focusX{-12345},focusY{-12345};
     };
 
     SDL_Renderer* m_renderer{nullptr};

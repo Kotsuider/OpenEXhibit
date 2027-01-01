@@ -183,7 +183,7 @@ void GameState::reset() {
     m_registers[41] = m_registers[42] = 128;
     const int characters = EngineConfig::instance().characterCount;
     m_registers[30] = 1;
-    m_registers[15] = 49 + characters * 2;
+    m_registers[15] = (EngineConfig::instance().clearCS()?43:49) + characters * 2;
     const int resourceBase=m_registers[15]+EngineConfig::instance().localRegisterCount;
     const int words=(EngineConfig::instance().messageCount+31)/32;
     const auto& cfg = EngineConfig::instance();
@@ -192,6 +192,8 @@ void GameState::reset() {
         m_registers[resourceBase+1] = cfg.sceneCount;
         m_registers[resourceBase+2] = cfg.soundCount;
         m_registers[16]=resourceBase;
+        if(cfg.clearCS() && cfg.localRegisterCount>=3)
+            std::fill_n(m_registers.begin()+m_registers[15],3,1);
         m_registers[resourceBase+3]=words;
     }
     for (size_t i = 44; i < size_t(44 + characters * 2) && i < m_registers.size(); i += 2) {
@@ -398,7 +400,7 @@ bool GameState::applyScriptAssignment(int opcode, const std::vector<int32_t>& ar
 }
 
 bool GameState::loadSystemDat(const std::string& filepath) {
-    std::ifstream file(filepath, std::ios::binary | std::ios::ate);
+    std::ifstream file(utf8Path(filepath), std::ios::binary | std::ios::ate);
     if (!file) return false;
     const auto size = file.tellg();
     if (size < 14 || size > 64 * 1024 * 1024) return false;
@@ -424,12 +426,12 @@ bool GameState::loadSystemDat(const std::string& filepath) {
 }
 
 bool GameState::saveSystemDat(const std::string& filepath) {
-    fs::path p(filepath);
+    fs::path p = utf8Path(filepath);
     if (p.has_parent_path() && !fs::exists(p.parent_path())) {
         fs::create_directories(p.parent_path());
     }
 
-    std::ofstream file(filepath, std::ios::binary);
+    std::ofstream file(p, std::ios::binary);
     if (!file.is_open()) return false;
 
     uint32_t magicLen = 6;

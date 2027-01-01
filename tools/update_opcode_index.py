@@ -19,6 +19,7 @@ def main():
     lines = [
         "# Retouch / ExHIBIT opcode reference", "",
         "[Project documentation](../README.md) · [Format and field order](FORMAT.md)", "",
+        "[Clear Crystal Stories (2008)](ClearCS.md)", "",
         "The primary profile is Clear 2007. SDK 2011 differences are identified explicitly.",
         "This reference describes instruction purpose, record forms, parameters and algorithms;",
         "verification scenarios and observation histories are kept outside the reference.", "",

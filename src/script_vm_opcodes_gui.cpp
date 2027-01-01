@@ -62,6 +62,8 @@ void ScriptVM::executeGuiOpcode(const RldOpcode& op) {
         case 0x5C: { // UI_MENU_WAIT
             m_uiLayerMgr.setSelectGroup(op.args.empty()?0:op.args[0]);
             m_menuTargetReg = (op.args.size() >= 3) ? op.args[2] : 1300;
+            m_menuTimeout=op.parameterVersion==2 && op.args.size()>=10 && (op.args[9]&0x80)?op.args[1]:-1;
+            m_menuStarted=scriptTicks();
             m_vmState = VmState::WaitingMenu;
             m_ip++;
             break;

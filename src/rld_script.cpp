@@ -1,5 +1,6 @@
 #include "engine_config.h"
 #include "rld_script.h"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <cstring>
@@ -120,7 +121,7 @@ bool RldScript::loadFromFile(const std::string& filepath) {
     const auto& config = EngineConfig::instance();
     const auto resolvedPath = config.resolvePath(filepath);
     const auto encoding = config.rldEncodingFor(resolvedPath);
-    std::ifstream file(resolvedPath, std::ios::binary);
+    std::ifstream file(utf8Path(resolvedPath), std::ios::binary);
     if (!file.is_open()) {
         std::cerr << "[RldScript] Failed to open: " << filepath << std::endl;
         return false;
@@ -163,8 +164,14 @@ bool RldScript::loadFromFile(const std::string& filepath) {
     for (uint32_t i = 0; i <= m_opCount && curr + 4 <= fileSize; ++i) {
         uint32_t opVal = *reinterpret_cast<const uint32_t*>(buffer.data() + curr);
         // Clear stores a final jump or return after the counted instructions.
-        if (i == m_opCount && opVal != 0x12000011 && opVal != 0x05100017) break;
+        if (i == m_opCount && opVal != 0x12000011 && opVal != 0x21000011 && opVal != 0x05100017) break;
         curr += 4;
+        if (i == m_opCount && opVal == 0x21000011) {
+            // A trailer is optional. An unrelated or truncated tail must not
+            // invalidate a complete counted stream.
+            if (curr >= fileSize || buffer[fileSize-1] != 0 ||
+                std::find(buffer.begin()+curr,buffer.begin()+fileSize-1,0) != buffer.begin()+fileSize-1) break;
+        }
 
         uint16_t opCode = static_cast<uint16_t>(opVal & 0xFFFF);
         uint8_t intCount = static_cast<uint8_t>((opVal >> 16) & 0xFF);
@@ -206,6 +213,10 @@ bool RldScript::loadFromFile(const std::string& filepath) {
         }
 
         if (i == m_opCount && curr != fileSize) break;
+        if (i == m_opCount && opVal == 0x21000011) {
+            const auto& jump = op.strs.front();
+            if (jump.empty() || jump.front() == ',' || std::count(jump.begin(), jump.end(), ',') != 2) break;
+        }
         decoded.push_back(std::move(op));
     }
 

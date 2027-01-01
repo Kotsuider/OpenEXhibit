@@ -67,6 +67,19 @@ using the actual textbox geometry before typewriter output begins; long
 dialogue continues on subsequent pages when advanced. The speaker name has
 a separate area.
 
+### Custom symbols (EUDC)
+
+Some games supply an extra font for CP932 user-defined characters (`U+E000–U+E757`). OpenEXhibit reads the following setting from `ExHIBIT.ini`. You can override it in `OpenExHIBIT.ini`.
+
+```ini
+[setting]
+EUDC=res\retouch.tte
+```
+
+The engine tries the configured file first, then `res/retouch.tte` and `retouch.tte` in the game directory. An empty setting enables automatic lookup. Resource overlays also apply. No system font installation or game-specific mode is required.
+
+Dialogue, speaker names and backlog text use the extra font only for supported symbols. Other characters keep the usual font. If no extra font opens, the usual font handles the entire string. The console reports the selected file on a line starting with `[TextboxUI] EUDC:`.
+
 ## Translations with custom character mappings
 
 ```ini

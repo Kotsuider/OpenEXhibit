@@ -116,11 +116,12 @@ std::vector<uint8_t> QuickSceneState::serialize() const {
     for(const auto& slot:weather){w.n(slot.running);w.n(slot.exiting);w.n(slot.remaining);w.n(uint32_t(slot.entries.size()));
         for(const auto& e:slot.entries){for(int n:{e.layer,e.dx,e.dy,e.coverage,e.interval,e.x,e.y})w.n(n);w.wide(e.elapsed);imageState(w,e.source);}}
     w.bytes(std::vector<uint8_t>(fullDialogue.begin(),fullDialogue.end()));w.n(dialoguePage);
+    for(const auto& a:animations)w.n(a.animation.maskTarget);
     if(w.data.size()>256u*1024*1024-16)throw std::runtime_error("Quick scene is too large");
-    Writer out;out.n(10);out.wide(EnhancedSaveState::fingerprint(w.data));out.bytes(w.data);return out.data;
+    Writer out;out.n(11);out.wide(EnhancedSaveState::fingerprint(w.data));out.bytes(w.data);return out.data;
 }
 QuickSceneState QuickSceneState::parse(const std::vector<uint8_t>& bytes){
-    Reader outer{bytes};const auto version=outer.n();if(version<1||version>10)throw std::runtime_error("Unknown quick scene version");
+    Reader outer{bytes};const auto version=outer.n();if(version<1||version>11)throw std::runtime_error("Unknown quick scene version");
     const auto hash=outer.wide();const auto payload=outer.bytes();
     if(outer.at!=bytes.size()||EnhancedSaveState::fingerprint(payload)!=hash)throw std::runtime_error("Quick scene checksum mismatch");
     Reader r{payload};QuickSceneState s;s.visual=EnhancedSaveState::parse(r.bytes());
@@ -215,6 +216,7 @@ QuickSceneState QuickSceneState::parse(const std::vector<uint8_t>& bytes){
             if((slot.exiting&&!slot.running)||(slot.running&&slot.entries.empty()))throw std::runtime_error("Invalid Weather slot phase");}
         const auto text=r.bytes();if(text.size()>16u*1024*1024||std::find(text.begin(),text.end(),0)!=text.end())throw std::runtime_error("Invalid saved dialogue");s.fullDialogue.assign(text.begin(),text.end());s.dialoguePage=r.n();if(s.dialoguePage>1000000)throw std::runtime_error("Invalid saved dialogue page");
     }
+    if(version>=11)for(auto& a:s.animations)a.animation.maskTarget=r.flag();
     if(r.at!=payload.size())throw std::runtime_error("Trailing quick scene bytes");return s;
 }
 }

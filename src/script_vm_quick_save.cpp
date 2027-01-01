@@ -173,7 +173,7 @@ void ScriptVM::quickLoad(int slot) {
         return;
     }
 
-    std::ifstream in(savePath, std::ios::binary);
+    std::ifstream in(utf8Path(savePath), std::ios::binary);
     if (!in.is_open()) {
         std::cerr << "[-] [ScriptVM] Could not open quicksave file: " << savePath << std::endl;
         return;
@@ -291,11 +291,30 @@ void ScriptVM::quickLoad(int slot) {
     if (quickScene && quickScene->visual.question &&
         (quickScene->waitingMenu || quickScene->visual.options.empty() ||
          size_t(quickScene->visual.questionRegister) >= story.size())) return;
+    // A menu snapshot stores the continuation IP. Reject stale script layouts
+    // before touching the live scene, since 5C supplies the input flags.
+    if(quickScene && quickScene->waitingMenu && EngineConfig::instance().clearCS()){
+        RldScript staged;
+        const RldScript* script=&m_script;
+        if(scriptPath!=m_currentScriptPath){
+            if(!staged.loadFromFile(resolvePath(scriptPath)))return;
+            script=&staged;
+        }
+        if(!ipVal || ipVal>script->size()){
+            std::cerr<<"[ScriptVM] Invalid quick menu continuation\n";return;
+        }
+        const auto& menu=(*script)[size_t(ipVal)-1];
+        if(menu.op!=0x5C || menu.parameterVersion!=2 || menu.args.size()!=10 ||
+           menu.args[0]!=quickScene->menuGroup || menu.args[2]!=quickScene->menuResultRegister){
+            std::cerr<<"[ScriptVM] Quick menu no longer matches the scenario\n";return;
+        }
+    }
     // Validate resources and build saved DLT textures before clearing the live scene.
+    ClipMasks quickMasks;
     std::map<int,AnimSlot> quickAnimations;
     if(quickScene){
-        try{quickAnimations=stageQuickAnimations(*quickScene);}
-        catch(const std::exception& error){std::cerr<<"[ScriptVM] Cannot restore quick DLT: "<<error.what()<<'\n';return;}
+        try{quickMasks=stageMasks(quickScene->visual.filters);quickAnimations=stageQuickAnimations(*quickScene);}
+        catch(const std::exception& error){std::cerr<<"[ScriptVM] Cannot restore quick scene resources: "<<error.what()<<'\n';return;}
     }
 
     // Restore script & IP
@@ -337,7 +356,7 @@ void ScriptVM::quickLoad(int slot) {
     }
 
     if(quickScene){
-        try{restoreQuickScene(*quickScene);}
+        try{restoreQuickScene(*quickScene);applyFilters(quickScene->visual.filters,false,std::move(quickMasks));}
         catch(const std::exception& error){std::cerr<<"[ScriptVM] Cannot restore quick scene: "<<error.what()<<'\n';return;}
         m_animations=std::move(quickAnimations);
     }
@@ -359,6 +378,7 @@ void ScriptVM::quickLoad(int slot) {
     m_textboxUI.setAutoMode(false);m_textboxUI.setSkipMode(false);
     if(quickScene && quickScene->waitingMenu){
         m_menuTargetReg=quickScene->menuResultRegister;
+        m_menuTimeout=quickScene->visual.filters.menuRemaining;m_menuStarted=scriptTicks();
         m_uiLayerMgr.setSelectGroup(quickScene->menuGroup);
         m_vmState=VmState::WaitingMenu;
     } else if (quickScene && quickScene->visual.question) {
@@ -368,6 +388,7 @@ void ScriptVM::quickLoad(int slot) {
     } else m_vmState = VmState::WaitingDialogue;
 
     m_locationBadge.show("クイックロードしました (Quick Loaded)", 2000);
+    if(!quickScene)restoreSceneFilters();
     std::cout << "[*] [ScriptVM] Quick loaded successfully (script=" << scriptPath << ", IP=" << m_ip << ")" << std::endl;
 }
 

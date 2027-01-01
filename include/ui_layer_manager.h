@@ -26,7 +26,7 @@ struct UIButton {
     bool registered{true};
     int kind{1};
     bool selected{false};
-    bool inheritsParentMask{false};
+    bool replacesParentArea{false};
 
     SDL_Rect getScreenRect(int parentX, int parentY) const {
         return { parentX + offsetX, parentY + offsetY, width, height };
@@ -37,6 +37,7 @@ struct UILayer {
     std::string texturePath;
     int layerId{0};
     uint64_t generation{0};
+    int clipSlot{-2}; // -2 resolves on first mask change, -1 explicitly unbound
     int inputBlockDepth{0};
     int x{0};
     int y{0};
@@ -101,12 +102,14 @@ public:
     void createLayer(int layerId, int x, int y, int w, int h, const std::string& texPath, SDL_Renderer* renderer, uint32_t fadeInMs = 0, bool forceCustomSize = false);
     void createColorLayer(int layerId, int x, int y, int w, int h, SDL_Color color, uint32_t fadeInMs = 0);
     GyuImage* layerSurface(int id);
+    void growClearedStrip(int id,int width,int height);
     bool publishSurface(int id,SDL_Renderer* renderer);
     void setPairedSurface(int id,bool paired) { auto it=m_layers.find(id);if(it!=m_layers.end())it->second.pairedSurface=paired; }
     void addButton(int layerId, int buttonId, int offX, int offY, const std::string& texPath, SDL_Renderer* renderer,int groupId=0,int kind=1);
     void selectToggle(int layerId,int buttonId,bool selected);
     void controlButton(int layerId,int buttonId,uint32_t flags);
-    void exitSelectGroup(int groupId);
+    void exitSelectGroup(int groupId,int layer=-1,int first=0,int last=255);
+    void setHoverSound(int id){m_hoverSound=id;}
     void controlLayerInput(int first,int last,bool release,bool invert);
     int selectGroup() const { return m_inputGroup; }
     void setSelectGroup(int groupId) {
@@ -150,6 +153,10 @@ public:
 
     bool hasLayer(int layerId) const;
     const UILayer* getLayer(int layerId) const;
+    void setClipSlot(int id,int slot) {
+        auto it=m_layers.find(id);
+        if(it!=m_layers.end())it->second.clipSlot=slot;
+    }
     bool isLayerTweenActive(int layerId) const;
     bool isTweenSlotActive(int slot) const;
     uint32_t remainingFadeMs() const;
@@ -177,7 +184,7 @@ private:
     std::function<bool(SDL_Renderer*,const UILayer&,int,int)> m_externalSurfaceRenderer;
     std::map<int, UILayer> m_layers;
     uint64_t m_generationCounter{0};
-    int m_inputGroup{-1};
+    int m_inputGroup{-1},m_hoverSound{993};
     std::map<int,std::vector<LayerTween>> m_tweens;
     AudioManager* m_motionAudio{nullptr};
     int m_motionWidth{800},m_motionHeight{600};

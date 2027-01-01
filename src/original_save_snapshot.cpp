@@ -1,4 +1,5 @@
 #include "original_save_snapshot.h"
+#include "project_paths.h"
 #include <cstring>
 #include <fstream>
 #include <limits>
@@ -56,7 +57,7 @@ bool OriginalSaveSnapshot::parse(const std::vector<uint8_t>& bytes,OriginalSaveS
 }
 
 bool OriginalSaveSnapshot::read(const std::string& path,OriginalSaveSnapshot& output,std::string& error) {
-    std::ifstream input(path,std::ios::binary|std::ios::ate);
+    std::ifstream input(utf8Path(path),std::ios::binary|std::ios::ate);
     if(!input){error="cannot open original snapshot";return false;}
     const auto size=input.tellg();
     if(size<0||size>64*1024*1024){error="invalid snapshot file size";return false;}

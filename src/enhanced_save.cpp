@@ -1,4 +1,5 @@
 #include "enhanced_save.h"
+#include "engine_config.h"
 #include <cstring>
 #include <cmath>
 #include <stdexcept>
@@ -76,7 +77,19 @@ std::vector<uint8_t> EnhancedSaveState::serialize() const {
     if(dialogDefinitions.size()>4096)throw std::runtime_error("Too many dialog definitions");
     w.n(0x31474c44);w.n(uint32_t(dialogDefinitions.size())); // DLG1: runtime dialog registry
     for(const auto& definition:dialogDefinitions){if(definition.size()>1048576)throw std::runtime_error("Dialog definition too long");w.s(definition);}
-    if(!effectSnapshot.empty()){w.n(0x31535846);w.bytes(effectSnapshot);}
+    if(!effectSnapshot.empty() || filters.known){w.n(0x31535846);w.bytes(effectSnapshot);}
+    if(filters.known){
+        w.n(0x31465343); // CSF1, embedded in both quick and enhanced scenes
+        w.s(filters.masks);w.n(filters.color);w.n(filters.strength);w.n(filters.layer);w.n(filters.menuRemaining);
+        const auto& v=filters.view;
+        w.b(v.custom);w.b(v.moving);w.n(v.elapsed);w.n(v.duration);w.n(v.curve);
+        for(const auto& rect:{v.current,v.start,v.target})
+            for(float value:{rect.x,rect.y,rect.w,rect.h})w.f(value);
+        w.n(uint32_t(layers.size()));
+        for(const auto& layer:layers)w.n(layer.clipSlot);
+        w.n(uint32_t(characters.size()));
+        for(const auto& c:characters){w.n(c.filterColor);w.n(c.filterStrength);w.n(c.focusX);w.n(c.focusY);}
+    }
     Writer out;out.n(0x5653454f);out.n(1);out.wide(fingerprint(w.data));out.bytes(w.data);return out.data;
 }
 EnhancedSaveState EnhancedSaveState::parse(const std::vector<uint8_t>& bytes) {
@@ -118,7 +131,7 @@ EnhancedSaveState EnhancedSaveState::parse(const std::vector<uint8_t>& bytes) {
         PreparedCharacterMove m;m.character=r.i();m.slot=r.i();m.curve=r.i();
         m.startX=r.i();m.startY=r.i();m.targetX=r.i();m.targetY=r.i();
         m.drawSlot=r.i();m.layerGroup=r.i();m.layerBuffer=r.i();m.duration=r.n();
-        if(m.character<0||m.character>=1000000||m.curve<0||m.curve>3||m.drawSlot<0||m.drawSlot>3||
+        if(m.character<0||m.character>=1000000||m.curve<0||m.curve>3||m.drawSlot<0||m.drawSlot>=EngineConfig::instance().nativeActorCount()||
            m.layerGroup<0||m.layerGroup>2||m.layerBuffer<0||m.layerBuffer>1||m.duration>2147483647u)
             throw std::runtime_error("Invalid prepared character movement");
         s.preparedCharacters.push_back(m);
@@ -132,10 +145,10 @@ EnhancedSaveState EnhancedSaveState::parse(const std::vector<uint8_t>& bytes) {
                (bg.customCamera&&(bg.camera.w<=0||bg.camera.h<=0))||!s.nativeBackgrounds.emplace(id,bg).second)
                 throw std::runtime_error("Invalid native background descriptor");
         }
-        count=r.count();if(count>4)throw std::runtime_error("Too many retained native characters");
+        count=r.count();if(count>size_t(EngineConfig::instance().nativeActorCount()))throw std::runtime_error("Too many retained native characters");
         std::set<int> ids,slots;
         while(count--){NativeCharacterInfo c;c.charId=r.i();c.poseId=r.i();c.faceId=r.i();c.slot=r.i();c.drawSlot=r.i();c.effectKind=r.i();c.effectValue=r.i();
-            if(c.charId<=0||c.poseId<0||c.drawSlot<0||c.drawSlot>3||!ids.insert(c.charId).second||!slots.insert(c.drawSlot).second)
+            if(c.charId<=0||c.poseId<0||c.drawSlot<0||c.drawSlot>=EngineConfig::instance().nativeActorCount()||!ids.insert(c.charId).second||!slots.insert(c.drawSlot).second)
                 throw std::runtime_error("Invalid retained native character");
             s.stillCharacters.push_back(c);
         }
@@ -164,6 +177,31 @@ EnhancedSaveState EnhancedSaveState::parse(const std::vector<uint8_t>& bytes) {
         for(size_t i=0;i<count;++i){auto definition=r.s();if(definition.size()>1048576)throw std::runtime_error("Dialog definition too long");s.dialogDefinitions.push_back(std::move(definition));}
     }
     if(r.at!=payload.size()){if(r.n()!=0x31535846)throw std::runtime_error("Unsupported effect snapshot extension");s.effectSnapshot=r.bytes();}
+    if(r.at!=payload.size()){
+        if(r.n()!=0x31465343)throw std::runtime_error("Unsupported scene filters");
+        auto& f=s.filters;f.known=true;
+        f.masks=r.s();f.color=r.i();f.strength=r.i();f.layer=r.i();f.menuRemaining=r.i();
+        auto& v=f.view;
+        v.custom=r.b();v.moving=r.b();v.elapsed=r.n();v.duration=r.n();v.curve=r.i();
+        for(auto* rect:{&v.current,&v.start,&v.target}){
+            *rect={r.f(),r.f(),r.f(),r.f()};
+            if(std::abs(rect->x)>1000000||std::abs(rect->y)>1000000||rect->w>65535||rect->h>65535||
+               ((rect==&v.current?v.custom:v.moving)&&(rect->w<=0||rect->h<=0)))
+                throw std::runtime_error("Invalid saved view");
+        }
+        if((v.moving&&(!v.custom||!v.duration||v.elapsed>v.duration))||f.strength<0||f.strength>256||
+           f.masks.size()>65536||f.menuRemaining< -1||r.count()!=s.layers.size())
+            throw std::runtime_error("Invalid saved scene filters");
+        for(auto& layer:s.layers){
+            layer.clipSlot=r.i();
+            if(layer.clipSlot< -2||layer.clipSlot>=8)throw std::runtime_error("Invalid clipper binding");
+        }
+        if(r.count()!=s.characters.size())throw std::runtime_error("Invalid saved filter count");
+        for(auto& c:s.characters){
+            c.filterColor=r.i();c.filterStrength=r.i();c.focusX=r.i();c.focusY=r.i();
+            if(c.filterStrength<0||c.filterStrength>256)throw std::runtime_error("Invalid actor filter");
+        }
+    }
     if(r.at!=payload.size())throw std::runtime_error("Unsupported enhanced save extension");return s;
 }
 }

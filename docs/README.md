@@ -2,10 +2,13 @@
 
 [Russian documentation](../Docs-ru/README.md)
 
+- [Windows debug bridge and capture](DEBUG_BRIDGE.md)
+
 ## User guides
 
 - [Configuration, translations, encodings and fonts](CONFIGURATION.md)
 - [Save modes](SAVES.md)
+- [Playable games](../README.md#playable-games)
 - [Compatibility and limitations](COMPATIBILITY.md)
 - [Android launcher and covers](ANDROID_LAUNCHER.md)
 

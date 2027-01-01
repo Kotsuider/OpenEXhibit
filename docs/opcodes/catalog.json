@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "profile": "Clear 2007; version-specific SDK 2011 differences are explicit",
+  "profile": "Clear 2007 / ClearCS 2008 / SDK 2011",
   "opcodes": [
     {
       "code": "00",
@@ -190,7 +190,8 @@
             [
               5
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
@@ -200,7 +201,8 @@
             [
               6
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
@@ -210,6 +212,10 @@
             [
               10
             ]
+          ],
+          "clearcs_status": "partial",
+          "clearcs_selectors_with_dynamic_width": [
+            50
           ]
         },
         {
@@ -220,7 +226,8 @@
             [
               8
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
@@ -230,7 +237,8 @@
             [
               11
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
@@ -240,7 +248,8 @@
             [
               7
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
@@ -250,7 +259,8 @@
             [
               4
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -314,6 +324,17 @@
           "ints": 0,
           "strings": 2,
           "csv_sections": null
+        },
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              3
+            ]
+          ],
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -477,7 +498,16 @@
           "parameter_version": 2,
           "ints": 12,
           "strings": 2,
-          "csv_sections": null
+          "csv_sections": null,
+          "clearcs_status": "partial"
+        },
+        {
+          "parameter_version": 3,
+          "ints": 13,
+          "strings": 2,
+          "csv_sections": null,
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -516,7 +546,7 @@
       "code": "20",
       "name": "Set up a group of characters",
       "category": "Characters",
-      "implementation": "Implemented",
+      "implementation": "Partial",
       "contract": "partial",
       "handler": "src/script_vm_opcodes_characters.cpp",
       "original_functions": [
@@ -531,6 +561,25 @@
             [
               32
             ]
+          ]
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              41
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial",
+          "position_fields": [
+            "c4",
+            "c12",
+            "c20",
+            "c28",
+            "c36"
           ]
         }
       ]
@@ -609,7 +658,7 @@
       "code": "25",
       "name": "Character entry / pose change",
       "category": "Characters",
-      "implementation": "Implemented",
+      "implementation": "Partial",
       "contract": "partial",
       "handler": "src/script_vm_opcodes_characters.cpp",
       "original_functions": [
@@ -621,6 +670,17 @@
           "ints": 11,
           "strings": 0,
           "csv_sections": null
+        },
+        {
+          "parameter_version": 1,
+          "ints": 11,
+          "strings": 0,
+          "csv_sections": null,
+          "source": "ClearCS",
+          "clearcs_status": "partial",
+          "position_fields": [
+            "a3"
+          ]
         }
       ]
     },
@@ -628,7 +688,7 @@
       "code": "26",
       "name": "Character exit",
       "category": "Characters",
-      "implementation": "Implemented",
+      "implementation": "Partial",
       "contract": "partial",
       "handler": "src/script_vm_opcodes_characters.cpp",
       "original_functions": [
@@ -641,6 +701,14 @@
           "ints": 2,
           "strings": 0,
           "csv_sections": null
+        },
+        {
+          "parameter_version": 1,
+          "ints": 6,
+          "strings": 0,
+          "csv_sections": null,
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -687,6 +755,22 @@
               36
             ]
           ]
+        },
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              22,
+              147,
+              44,
+              438,
+              36
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -873,9 +957,10 @@
       "category": "Audio and utility commands",
       "implementation": "Partial",
       "contract": "partial",
-      "handler": null,
+      "handler": "src/character_manager.cpp",
       "original_functions": [
-        "defCharacter"
+        "defCharacter",
+        "cmdDefCharacter"
       ],
       "forms": [
         {
@@ -887,6 +972,18 @@
               357
             ]
           ]
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              359
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1317,6 +1414,18 @@
           "ints": 2,
           "strings": 0,
           "csv_sections": null
+        },
+        {
+          "parameter_version": 2,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              2
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1339,7 +1448,8 @@
             [
               40
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
@@ -1349,7 +1459,20 @@
             [
               37
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
+        },
+        {
+          "parameter_version": 5,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              55
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1439,7 +1562,20 @@
           "parameter_version": 0,
           "ints": 5,
           "strings": 0,
-          "csv_sections": null
+          "csv_sections": null,
+          "clearcs_status": "partial"
+        },
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              6
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1695,7 +1831,8 @@
             [
               27
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1714,7 +1851,8 @@
           "parameter_version": 2,
           "ints": 10,
           "strings": 0,
-          "csv_sections": null
+          "csv_sections": null,
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1756,7 +1894,8 @@
             [
               39
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 2,
@@ -1766,7 +1905,8 @@
             [
               35
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -1789,13 +1929,15 @@
             [
               2
             ]
-          ]
+          ],
+          "clearcs_status": "partial"
         },
         {
           "parameter_version": 0,
           "ints": 2,
           "strings": 0,
-          "csv_sections": []
+          "csv_sections": [],
+          "clearcs_status": "partial"
         }
       ]
     },
@@ -2018,6 +2160,32 @@
       ]
     },
     {
+      "code": "6C",
+      "name": "Local Pos Correct",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLocalPosCorrect"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "6D",
+      "name": "Def Key1",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefKey1"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
       "code": "6E",
       "name": "Billboard animation",
       "category": "Layers and interface",
@@ -2106,13 +2274,14 @@
             [
               15
             ]
-          ]
+          ],
+          "clearcs_color_key": "uniform_black_index_1_without_alpha_additive"
         }
       ]
     },
     {
       "code": "74",
-      "name": "Start DLT animation in a slot/layer",
+      "name": "Start DLT animation in a slot or layer, including ClearCS mask targets",
       "category": "Animation",
       "implementation": "Partial",
       "contract": "partial",
@@ -2129,7 +2298,8 @@
             [
               14
             ]
-          ]
+          ],
+          "clearcs_color_key": "uniform_black_index_1_without_alpha_additive"
         }
       ]
     },
@@ -2317,7 +2487,7 @@
     },
     {
       "code": "81",
-      "name": "Prepare Weather / a scrolling image",
+      "name": "Prepare Weather or a scrolling layer, including ClearCS fog",
       "category": "Audio and video",
       "implementation": "Partial",
       "contract": "partial",
@@ -2387,6 +2557,58 @@
       ]
     },
     {
+      "code": "84",
+      "name": "Cg Mode",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCgMode"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "86",
+      "name": "Clip view and actor focus",
+      "category": "ClearCS",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdEnterClipView"
+      ],
+      "forms": [
+        {
+          "parameter_version": 1,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              11
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
+        }
+      ],
+      "source": "ClearCS"
+    },
+    {
+      "code": "87",
+      "name": "Leave Clip View",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLeaveClipView"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
       "code": "88",
       "name": "Camera/scene shake",
       "category": "Audio and video",
@@ -2404,6 +2626,19 @@
           "csv_sections": null
         }
       ]
+    },
+    {
+      "code": "8A",
+      "name": "Ctrl Layer",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCtrlLayer"
+      ],
+      "forms": [],
+      "source": "ClearCS"
     },
     {
       "code": "8B",
@@ -2601,6 +2836,583 @@
         "cmdCtrlParax2"
       ],
       "forms": []
+    },
+    {
+      "code": "9D",
+      "name": "Prepare Mirror",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPrepareMirror"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "9E",
+      "name": "Exec Mirror",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExecMirror"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "9F",
+      "name": "Exit Mirror",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExitMirror"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A0",
+      "name": "Create a layer clipping mask",
+      "category": "ClearCS",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdCreateClipper"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              5
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
+        }
+      ],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A1",
+      "name": "Set Clipper",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdSetClipper"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A2",
+      "name": "Remove layer clipping masks",
+      "category": "ClearCS",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdDestroyClipper"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 2,
+          "strings": 0,
+          "csv_sections": null,
+          "source": "ClearCS",
+          "clearcs_status": "partial"
+        }
+      ],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A3",
+      "name": "Init Firefly",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdInitFirefly"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A4",
+      "name": "Prepare Firefly",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPrepareFirefly"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A5",
+      "name": "Exec Firefly",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExecFirefly"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A6",
+      "name": "Exit Firefly",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExitFirefly"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A7",
+      "name": "Color filter for current and future actors",
+      "category": "ClearCS",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_graphics.cpp",
+      "original_functions": [
+        "cmdSetColorFilter"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              3
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
+        }
+      ],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A8",
+      "name": "Init Color Filter",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdInitColorFilter"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "A9",
+      "name": "Prepare Color Filter",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPrepareColorFilter"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "AA",
+      "name": "Exec Color Filter",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExecColorFilter"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "AB",
+      "name": "Exit Color Filter",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExitColorFilter"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "AC",
+      "name": "Prepare Evaporation",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPrepareEvaporation"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "AD",
+      "name": "Exec Evaporation",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExecEvaporation"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "AE",
+      "name": "Exit Evaporation",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExitEvaporation"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "AF",
+      "name": "Init Fireworks",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdInitFireworks"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B0",
+      "name": "Ctrl Fireworks",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCtrlFireworks"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B1",
+      "name": "Exec Fireworks",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExecFireworks"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B2",
+      "name": "Exit Fireworks",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdExitFireworks"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B3",
+      "name": "Create Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCreateCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B4",
+      "name": "Prepare Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdPrepareCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B5",
+      "name": "Enter Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdEnterCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B6",
+      "name": "Leave Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLeaveCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B7",
+      "name": "Destroy Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDestroyCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B8",
+      "name": "Enter Mes Link",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdEnterMesLink"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "B9",
+      "name": "Leave Mes Link",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdLeaveMesLink"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "BA",
+      "name": "Set Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdSetCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "BB",
+      "name": "Clear Camera",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdClearCamera"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "BC",
+      "name": "Correct Character",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdCorrectCharacter"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "BD",
+      "name": "Set Done Flag",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdSetDoneFlag"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "BE",
+      "name": "Set System Sound",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdSetSystemSound"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "BF",
+      "name": "Action",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdAction"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "C0",
+      "name": "Start TK timer",
+      "category": "ClearCS",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "cmdTKStart"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              3
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "partial"
+        }
+      ],
+      "source": "ClearCS"
+    },
+    {
+      "code": "C1",
+      "name": "Check TK timer",
+      "category": "ClearCS",
+      "implementation": "Partial",
+      "contract": "partial",
+      "handler": "src/script_vm_opcodes_system.cpp",
+      "original_functions": [
+        "cmdTKCheck"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 5,
+          "strings": 0,
+          "csv_sections": null,
+          "source": "ClearCS",
+          "clearcs_status": "partial"
+        }
+      ],
+      "source": "ClearCS"
+    },
+    {
+      "code": "C2",
+      "name": "Control TK timer",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdTKControl"
+      ],
+      "forms": [],
+      "source": "ClearCS"
+    },
+    {
+      "code": "C3",
+      "name": "Def Crypt Key",
+      "category": "ClearCS",
+      "implementation": "No handler",
+      "contract": "partial",
+      "handler": null,
+      "original_functions": [
+        "cmdDefCryptKey"
+      ],
+      "forms": [
+        {
+          "parameter_version": 0,
+          "ints": 0,
+          "strings": 1,
+          "csv_sections": [
+            [
+              105
+            ]
+          ],
+          "source": "ClearCS",
+          "clearcs_status": "missing"
+        }
+      ],
+      "source": "ClearCS"
     }
   ]
 }

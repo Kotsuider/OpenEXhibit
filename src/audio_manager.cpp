@@ -170,18 +170,21 @@ void AudioManager::playBgm(int trackId, int fadeInMs, int vol, bool loop, int ri
         return;
     }
 
-    m_currentBgmId = trackId;
-    m_trackVolume = playbackVolume;
-    m_loopBgm = loop;
-    const int scaledVol = std::clamp(m_trackVolume, 0, 256) * std::clamp(m_bgmVolume, 0, 256) * 128 / (256 * 256);
+    const int scaledVol = playbackVolume * std::clamp(m_bgmVolume, 0, 256) * 128 / (256 * 256);
     Mix_VolumeMusic(scaledVol);
 
     int loops = loop ? -1 : 0;
-    if (fadeInMs > 0) {
-        Mix_FadeInMusic(m_currentBgm, loops, fadeInMs);
-    } else {
-        Mix_PlayMusic(m_currentBgm, loops);
+    const int result = fadeInMs > 0 ? Mix_FadeInMusic(m_currentBgm, loops, fadeInMs)
+                                    : Mix_PlayMusic(m_currentBgm, loops);
+    if (result < 0) {
+        std::cerr << "[AudioManager] Failed to start BGM: " << path << " (" << Mix_GetError() << ")" << std::endl;
+        Mix_FreeMusic(m_currentBgm);
+        m_currentBgm = nullptr;
+        return;
     }
+    m_currentBgmId = trackId;
+    m_trackVolume = playbackVolume;
+    m_loopBgm = loop;
     std::cout << "[AudioManager] Playing BGM track: " << trackId << " (" << path << "), loops=" << loops << ", fadeInMs=" << fadeInMs << std::endl;
 }
 
@@ -491,7 +494,7 @@ void AudioManager::stopAllSfx(bool includeEnvironment) {
 }
 
 Mix_Chunk* AudioManager::loadVoiceV(const std::string& filepath) {
-    std::ifstream file(EngineConfig::instance().resolvePath(filepath), std::ios::binary);
+    std::ifstream file(utf8Path(EngineConfig::instance().resolvePath(filepath)), std::ios::binary);
     if (!file.is_open()) return nullptr;
 
     file.seekg(0, std::ios::end);

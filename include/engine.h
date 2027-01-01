@@ -14,7 +14,7 @@ public:
     ~Engine();
 
     bool init(int width = 800, int height = 600, const std::string& title = "OpenEXhibit - Clear");
-    void run();
+    void run(bool bridge=false);
     void shutdown();
 
     void quit() { m_running = false; }
@@ -29,7 +29,7 @@ public:
     static bool usesLinearPresentation(SDL_Renderer* renderer);
 
 private:
-    void processEvents();
+    void processEvents(bool paused);
     void update(float deltaMs);
     void render();
 

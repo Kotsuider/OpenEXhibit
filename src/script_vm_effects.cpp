@@ -123,6 +123,7 @@ float ScriptVM::Fader::getBlackAlpha() const {
 }
 
 void ScriptVM::finishDelay() {
+    m_scriptTimer.waiting=false;
     m_waitTimerMs=0;m_blockingScriptWait=false;
     if(m_pendingMessageStyle>=0) {
         const int applied=m_textboxUI.selectStyle(m_pendingMessageStyle);
@@ -262,6 +263,9 @@ void ScriptVM::update(float deltaMs) {
         return;
     }
 
+    if(m_vmState==VmState::WaitingMenu && m_menuTimeout>=0 &&
+       scriptTicks()-m_menuStarted>=Uint32(m_menuTimeout))finishMenu(-2);
+
     // 0. Boot Loading Wait Screen
     if (m_bootWait.active) {
         m_bootWait.timerMs -= static_cast<int>(deltaMs);
@@ -302,6 +306,7 @@ void ScriptVM::update(float deltaMs) {
         if(m_dialogue.clearTextRemainingMs==0){clearDialogueText();m_dialogue.speaker.clear();}
     }
     if(!m_drawZoom.active)m_camera.update(dMs);
+    m_clipView.update(dMs);
     if(m_handycam.state.active){
         m_handycamHistoryElapsed=uint32_t(std::min<uint64_t>(uint64_t(m_handycamHistoryElapsed)+dMs,UINT32_MAX));
         m_handycam.update(dMs);const auto& rect=m_handycam.state.current;
@@ -357,7 +362,7 @@ void ScriptVM::update(float deltaMs) {
             m_dialogue.clearTextRemainingMs=0;clearDialogueText();m_dialogue.speaker.clear();
         }
         if (!m_drawZoom.active) {
-            m_camera.stop(true);
+            m_camera.stop(true);m_clipView.stop(true);
             m_fader.elapsedMs = m_fader.durationMs;
         }
         updateWeather(0,true);
@@ -535,7 +540,10 @@ void ScriptVM::update(float deltaMs) {
 
     // Timer delay countdown
     if (m_vmState == VmState::WaitingDelay) {
-        m_waitTimerMs -= static_cast<int>(dMs);
+        if(m_scriptTimer.waiting){
+            const Uint32 elapsed=scriptTicks()-m_scriptTimer.started;
+            m_waitTimerMs=elapsed>=m_scriptTimer.deadline?0:int(m_scriptTimer.deadline-elapsed);
+        }else m_waitTimerMs -= static_cast<int>(dMs);
         if (m_waitTimerMs <= 0) {
             finishDelay();
         }
@@ -544,6 +552,9 @@ void ScriptVM::update(float deltaMs) {
     // Run VM bytecode loop
     int maxSteps = 10000;
     while (m_vmState == VmState::Running && !m_saveLoadMenu.isOpen() && maxSteps-- > 0) {
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+        if(m_ip==m_debugStop && m_currentScriptPath==m_debugScript){m_debugHit=true;break;}
+#endif
         const auto started = SDL_GetTicks();
         const auto ip = m_ip;
         const int opcode = ip < m_script.size() ? m_script[ip].op : -1;

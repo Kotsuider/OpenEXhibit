@@ -5,6 +5,14 @@ comparison, but the versions are not interchangeable: fields, values,
 registers and internal executors differ. Game files and original binaries
 are not included. The project is not a universal loader for every Retouch game.
 
+## Game support
+
+The [playable games table](../README.md#playable-games) gives project estimates of playability. A percentage does not measure how much of the story has been completed or how many opcodes have handlers.
+
+- **Clear (2007)** is the reference release. Full support applies to ordinary play. Optional graphics modes and save formats can differ from the original.
+- **Clear Crystal Stories** has a separate [opcode profile](opcodes/ClearCS.md) covering script transitions, character records, message styles and additional commands.
+- **Sorairo no Organ (PC)** requires a prepared set of RLD scripts and resource mappings with `legacy_retouch=1` in `[setting]`. The original scenario DLL alone is insufficient. The estimate reflects working dialogue, character display, choices and basic save/load menus. Route logic, some effects and the original settings screens remain incomplete. The estimate excludes the console release.
+
 ## Supported subsystems
 
 RLD control flow and registers, dialogue/choices, characters, Def-based UI,

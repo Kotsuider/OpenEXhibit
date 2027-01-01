@@ -203,7 +203,13 @@ struct GyuHeaderRaw {
 #pragma pack(pop)
 
 bool GyuLoader::loadFromFile(const std::string& filepath, GyuImage& outImage, uint32_t seedOverride) {
-    std::ifstream file(EngineConfig::instance().resolvePath(filepath), std::ios::binary);
+    const auto& config=EngineConfig::instance();
+    const auto resolved=config.resolvePath(filepath);
+    if(config.legacyRetouch && !seedOverride){
+        const auto it=config.layerImages.find(resolved);
+        if(it!=config.layerImages.end())seedOverride=it->second;
+    }
+    std::ifstream file(utf8Path(resolved), std::ios::binary);
     if (!file.is_open()) {
         std::cerr << "[GyuLoader] Failed to open: " << filepath << std::endl;
         return false;
@@ -298,7 +304,13 @@ bool GyuLoader::loadFromFile(const std::string& filepath, GyuImage& outImage, ui
                                   filepath.find("\\sy\\") != std::string::npos ||
                                   filepath.find("/sy") != std::string::npos ||
                                   filepath.find("\\sy") != std::string::npos);
-    const bool whiteKey = isSyAsset && pal.size() >= 1024 &&
+    // Old indexed UI sheets reserve the green palette entry at index zero.
+    // Keep real whites and explicit mask streams intact.
+    const bool legacyUI = isSyAsset && EngineConfig::instance().legacyRetouch;
+    const bool zeroKey = legacyUI && pal.size()>=4 &&
+        ((pal[0]<4 && pal[1]>=245 && pal[2]<4) ||
+         filepath.find("qsel.gyu")!=std::string::npos);
+    const bool whiteKey = !zeroKey && isSyAsset && pal.size() >= 1024 &&
                     pal[255 * 4 + 0] >= 250 && pal[255 * 4 + 1] >= 250 && pal[255 * 4 + 2] >= 250 &&
                     (pal[0] != pal[255 * 4 + 0] || pal[1] != pal[255 * 4 + 1] || pal[2] != pal[255 * 4 + 2]);
     for (uint32_t y = 0; y < hdr.height; ++y) {
@@ -331,7 +343,7 @@ bool GyuLoader::loadFromFile(const std::string& filepath, GyuImage& outImage, ui
                 }
             } else if (depthBytes == 1) {
                 uint8_t idx = rgb_line[x];
-                a = whiteKey && idx == 255 ? 0 : 255;
+                a = ((zeroKey && idx==0) || (whiteKey && idx==255)) ? 0 : 255;
             }
 
             dst_line[x * 4 + 0] = r;

@@ -10,7 +10,14 @@ struct NativeBackgroundInfo {
     bool customCamera{false};
     CameraRect camera;
 };
+struct SceneFilters {
+    bool known{};
+    std::string masks;
+    int color{},strength{},layer{256},menuRemaining{-1};
+    CameraSnapshot view;
+};
 struct EnhancedSaveState {
+    SceneFilters filters;
     std::string script,speaker,text;
     uint64_t scriptHash{0},ip{0};
     std::vector<uint64_t> callstack;

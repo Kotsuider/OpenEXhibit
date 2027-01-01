@@ -1,5 +1,6 @@
 #include "engine_config.h"
 #include "character_manager.h"
+#include "character_position.h"
 #include "engine.h"
 #include "rld_script.h"
 #include "script_vm_internal.h"
@@ -42,6 +43,8 @@ void CharacterManager::restoreStableCharacters(const std::vector<CharacterState>
         setCharacter(item.charId,item.poseId,item.faceId,item.slot,0,item.drawSlot);
         auto found=m_activeChars.find(item.charId);if(found==m_activeChars.end())continue;
         auto& current=found->second;
+        current.filterColor=item.filterColor;current.filterStrength=item.filterStrength;
+        current.focusX=item.focusX;current.focusY=item.focusY;
         current.visible=item.visible;current.stillHidden=item.stillHidden;current.currentSlotPos=item.currentSlotPos;
         current.offsetX=item.offsetX;current.offsetY=item.offsetY;current.alpha=item.alpha;
         current.layerBuffer=item.layerBuffer;current.isCrossfading=false;
@@ -82,7 +85,12 @@ bool CharacterManager::defineCharacter(const std::string& csv) {
 bool CharacterManager::init(SDL_Renderer* renderer, const std::string& defCharaPath) {
     m_renderer = renderer;
     m_poseDefs.clear();
+    m_drawCapacity=EngineConfig::instance().nativeActorCount();
     m_definitions.clear();
+    // The RLD bootstrap reserves the first three ids before defChara.
+    if(!EngineConfig::instance().legacyRetouch){
+        for(int id=0;id<3;++id)m_definitions[id].registerBase=100+8*id;
+    }
 
     RldScript script;
     if (!script.loadFromFile(defCharaPath)) {
@@ -103,15 +111,19 @@ bool CharacterManager::init(SDL_Renderer* renderer, const std::string& defCharaP
                 parts.push_back(item);
             }
 
-            if (parts.size() >= 21) {
+            if(op.parameterVersion==1)m_drawCapacity=5;
+            const size_t faceAt = op.parameterVersion == 1 ? 20 : 18;
+            if (parts.size() >= faceAt+3) {
                 try {
                     int cId = std::stoi(parts[0]);
                     int pId = std::stoi(parts[1]);
-                    int fCount = std::stoi(parts[18]);
-                    int fX = std::stoi(parts[19]);
-                    int fY = std::stoi(parts[20]);
+                    int fCount = std::stoi(parts[faceAt+0]);
+                    int fX = std::stoi(parts[faceAt+1]);
+                    int fY = std::stoi(parts[faceAt+2]);
 
-                    m_poseDefs[{cId, pId}] = {std::stoi(parts[2]), fCount, fX, fY, std::stoi(parts[4]), std::stoi(parts[5]), std::stoi(parts[3])};
+                    m_poseDefs[{cId, pId}] = {std::stoi(parts[2]), fCount, fX, fY, std::stoi(parts[4]), std::stoi(parts[5]), std::stoi(parts[3]),
+                        op.parameterVersion==1?std::stoi(parts[6]):-12345,
+                        op.parameterVersion==1?std::stoi(parts[7]):-12345};
                 } catch (...) {}
             }
         }
@@ -337,13 +349,13 @@ void CharacterManager::setCharacter(int charId, int poseId, int faceId, int slot
         int drawSlot = layerHint;
         if(const auto retained=m_stillCharacters.find(charId);retained!=m_stillCharacters.end())drawSlot=retained->second.drawSlot;
         if (drawSlot == -2) {
-            drawSlot = 3;
+            drawSlot = m_drawCapacity-1;
             while (drawSlot >= 0 && occupied(drawSlot)) --drawSlot;
         } else if (drawSlot == -1) {
             drawSlot = 0;
-            while (drawSlot < 4 && occupied(drawSlot)) ++drawSlot;
+            while (drawSlot < m_drawCapacity && occupied(drawSlot)) ++drawSlot;
         }
-        if (drawSlot < 0 || drawSlot >= 4 || occupied(drawSlot)) return;
+        if (drawSlot < 0 || drawSlot >= m_drawCapacity || occupied(drawSlot)) return;
         state.drawSlot = drawSlot;
     }
 
@@ -420,6 +432,7 @@ void CharacterManager::setCharacter(int charId, int poseId, int faceId, int slot
     auto it = m_poseDefs.find({charId, poseId});
     if (it != m_poseDefs.end()) {
         state.layerGroup = it->second.layerGroup;
+        state.poseFocusX=it->second.focusX;state.poseFocusY=it->second.focusY;
         state.poseCorrectX = it->second.correctX;
         state.poseCorrectY = it->second.correctY;
         state.faceCount = std::max(1, it->second.faceCount);
@@ -483,20 +496,21 @@ void CharacterManager::fadeCharacterSurface(int charId, bool shown, uint32_t dur
     if (durationMs == 0) character.alpha = character.targetAlpha;
 }
 
-void CharacterManager::slideCharacterOut(int charId, int targetSlot, uint32_t durationMs) {
+void CharacterManager::slideCharacterOut(int charId, int targetSlot, uint32_t durationMs,int curve,int fade) {
     auto it = m_activeChars.find(charId);
     if (it == m_activeChars.end()) return;
     int w=800,h=600;
     if(m_renderer)SDL_RenderGetLogicalSize(m_renderer,&w,&h);
     if(h<=0)h=600;
     const auto target=characterSlotPosition(charId,targetSlot);
-    moveCharacterAbsolute(charId,targetSlot==-3?-12345:target.first,targetSlot==-3?h:target.second,durationMs);
+    moveCharacterAbsolute(charId,targetSlot==-3?-12345:target.first,targetSlot==-3?h:target.second,durationMs,curve);
     if(!durationMs){hideCharacter(charId,0);return;}
     auto& character = it->second;
     character.enterOffsetX=character.enterOffsetY=0;
     character.startAlpha = character.alpha;
-    character.targetAlpha = character.alpha;
-    character.fadeDurationMs = durationMs;
+    character.targetAlpha = fade>=0?0.f:character.alpha;
+    character.fadeDurationMs = fade>0?std::min(durationMs,uint32_t(fade)):durationMs;
+    if(fade==0)character.alpha=character.startAlpha=0;
     character.fadeElapsedMs = 0;
     character.isFading = true;
     character.hideOnFadeComplete = true;
@@ -627,6 +641,29 @@ std::pair<int,int> CharacterManager::characterSlotPosition(int id, int slot) con
     if(h<=0)h=600;
     const auto& c=it->second;
     if(slot==-12345)return characterPosition(id);
+    const CharacterPositionWord pos(slot);
+    if(pos.packed()){
+        const int x=(pos.flags&2) ? (pos.displacement==-2?w:-c.bodyW)
+            : pos.center(w)-c.bodyW/2+c.enterOffsetX+c.poseCorrectX;
+        int y=h-c.bodyH+c.enterOffsetY+c.poseCorrectY;
+        switch(pos.flags&0x60){
+        case 0x20: y=h; break;
+        case 0x40: y=-c.bodyH; break;
+        case 0x60: y=0; break;
+        }
+        return {x,y};
+    }
+    if(EngineConfig::instance().legacyRetouch && slot>=0 && slot<20){
+        if(id==21 || id==22){
+            constexpr int centers[]={0,180,200,400,600,700,800};
+            if(slot==7)return {characterPosition(id).first,id==21?390:600};
+            const int n=slot>=1&&slot<=6?slot:1;
+            const int y=id==21?(n==1?307:55):(n==1?517:265);
+            return {centers[n]-c.bodyW/2,y};
+        }
+        if(slot==8)return {-c.bodyW,h-c.bodyH};
+        if(slot==9)return {w,h-c.bodyH};
+    }
     if(slot==-1)return {-c.bodyW+c.enterOffsetX,h-c.bodyH+c.enterOffsetY};
     if(slot==-2)return {w+c.enterOffsetX,h-c.bodyH+c.enterOffsetY};
     return {(slot>=20?slot-20:slot)*100-c.bodyW/2+c.enterOffsetX+(slot<20?c.poseCorrectX:0), (slot>=20?h:h-c.bodyH)+c.enterOffsetY+c.poseCorrectY};
@@ -636,6 +673,7 @@ void CharacterManager::normalizeCharacterPosition(int id) {
     auto it=m_activeChars.find(id);if(it==m_activeChars.end())return;
     auto& c=it->second;
     if(c.isMovingSlot||c.isMovingOffset||!c.visible||c.slot<0||c.slot>=20)return;
+    if(EngineConfig::instance().legacyRetouch && (id==21||id==22||c.slot==8||c.slot==9))return;
     if(characterPosition(id)!=characterSlotPosition(id,c.slot))return;
     int w=800,h=600;if(m_renderer)SDL_RenderGetLogicalSize(m_renderer,&w,&h);if(w<=0)w=800;
     c.currentSlotPos=float(c.slot*100)/(w/8.0f);
@@ -833,9 +871,17 @@ void CharacterManager::setStillHidden(int id,bool hidden) {
     const bool wasHidden=it->second.stillHidden;it->second.stillHidden=hidden;if(!hidden&&wasHidden)it->second.visible=true;
 }
 
+void CharacterManager::setColorFilter(int color,int strength,bool updateExisting){
+    m_filterStrength=std::clamp(strength,0,256);
+    m_filterColor=m_filterStrength?color:0;
+    if(updateExisting)for(auto& [id,c]:m_activeChars){
+        c.filterStrength=m_filterStrength;c.filterColor=m_filterColor;
+    }
+}
+
 SDL_Texture* CharacterManager::compositeCharacter(const CharacterState& c) {
     const auto key="@composite:"+std::to_string(c.charId)+":"+std::to_string(c.poseId)+":"+
-        std::to_string(c.faceId)+":"+std::to_string(c.effectKind)+":"+std::to_string(c.effectValue);
+        std::to_string(c.faceId)+":"+std::to_string(c.effectKind)+":"+std::to_string(c.effectValue)+":"+std::to_string(c.filterColor)+":"+std::to_string(c.filterStrength);
     if(auto it=m_textureCache.find(key);it!=m_textureCache.end())return it->second.texture;
     GyuImage body,face;
     if(!GyuLoader::loadFromFile(findBodyPath(c.charId,c.poseId),body))return nullptr;
@@ -852,6 +898,15 @@ SDL_Texture* CharacterManager::compositeCharacter(const CharacterState& c) {
         }
     };
     tint(body);if(hasFace)tint(face);
+    const auto filter=[&](GyuImage& image){
+        if(!c.filterStrength || image.sourceDepth!=8)return;
+        for(size_t i=0;i+3<image.pixels.size();i+=4)for(int channel=0;channel<3;++channel){
+            const int target=(uint32_t(c.filterColor)>>(16-channel*8))&255;
+            auto& pixel=image.pixels[i+channel];
+            pixel=uint8_t((pixel*(256-c.filterStrength)+target*c.filterStrength)/256);
+        }
+    };
+    filter(body);if(hasFace)filter(face);
     if(hasFace){
         const int fw=face.width/std::max(1,c.faceCount),frame=std::clamp(c.faceId,0,c.faceCount-1);
         for(int y=0;y<face.height;++y)for(int x=0;x<fw;++x){
@@ -896,6 +951,7 @@ void CharacterManager::render(SDL_Renderer* renderer, int screenW, int screenH, 
     std::stable_sort(ordered.begin(), ordered.end(), [](const CharacterState* a, const CharacterState* b) {
         // Original create(..., 4, 12) assigns each slot a pair of layers
         // in three groups, ten layer IDs apart (FUN_10026d00).
+        if(EngineConfig::instance().legacyRetouch)return a->drawSlot<b->drawSlot;
         const int groupA = a->layerGroup >= 0 && a->layerGroup < 3 ? a->layerGroup : 0;
         const int groupB = b->layerGroup >= 0 && b->layerGroup < 3 ? b->layerGroup : 0;
         return a->drawSlot * 2 + groupA * 10 + a->layerBuffer <
@@ -946,7 +1002,7 @@ void CharacterManager::render(SDL_Renderer* renderer, int screenW, int screenH, 
 
             SDL_Rect bodyDst = {posX, posY, state.bodyW, state.bodyH};
             // Coverage applies to the assembled surface, not twice on overlapping body/face.
-            SDL_Texture* assembled=curAlpha<0.999f?compositeCharacter(state):nullptr;
+            SDL_Texture* assembled=(curAlpha<0.999f||state.filterStrength)?compositeCharacter(state):nullptr;
             SDL_Texture* bodyTexture=assembled?assembled:state.bodyTexture;
             SDL_SetTextureScaleMode(bodyTexture,scaleMode);
             SDL_SetTextureAlphaMod(bodyTexture, curAlphaByte);

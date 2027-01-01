@@ -1,4 +1,8 @@
 #include "engine.h"
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+#include "debug_bridge.h"
+#include "script_vm.h"
+#endif
 #ifdef OPENEXHIBIT_SAILFISH
 #include "sailfish_presentation.h"
 #endif
@@ -116,7 +120,13 @@ void Engine::changeScene(std::unique_ptr<IScene> newScene) {
     m_nextScene = std::move(newScene);
 }
 
-void Engine::run() {
+void Engine::run(bool bridge) {
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+    std::unique_ptr<DebugBridge> debug;
+    if(bridge)debug=std::make_unique<DebugBridge>();
+#else
+    (void)bridge;
+#endif
     Uint32 lastTicks = SDL_GetTicks();
 
     while (m_running) {
@@ -141,16 +151,23 @@ void Engine::run() {
         lastTicks = currentTicks;
         if (deltaMs > 100.0f) deltaMs = 100.0f;
 
-        processEvents();
+        bool paused=false;
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+        if(debug){
+            if(auto* vm=dynamic_cast<ScriptVM*>(m_currentScene.get()))
+                paused=debug->poll(*this,*vm,deltaMs);
+        }
+#endif
+        processEvents(paused);
         if (!m_running) break;
-        update(deltaMs);
+        if(!paused)update(deltaMs);
         render();
 
         SDL_Delay(1);
     }
 }
 
-void Engine::processEvents() {
+void Engine::processEvents(bool paused) {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) {
@@ -167,7 +184,7 @@ void Engine::processEvents() {
             if(e.type==SDL_MOUSEBUTTONDOWN&&(p.x<0||p.y<0||p.x>=m_logicalWidth||p.y>=m_logicalHeight))continue;
         }
 #endif
-        if (m_currentScene) {
+        if (m_currentScene && !paused) {
             m_currentScene->handleEvent(e);
         }
     }

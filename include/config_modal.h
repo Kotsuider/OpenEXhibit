@@ -41,6 +41,8 @@ private:
     void click(Control&);
     void stopPreview(int group);
     void drag(Control&,int);
+    TTF_Font* m_simpleFont{}; // borrowed
+    void renderSimple(SDL_Renderer*);
     SDL_Renderer* m_renderer{};
     AudioManager* m_audio{};
     GameState* m_state{};

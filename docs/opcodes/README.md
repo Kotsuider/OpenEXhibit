@@ -2,11 +2,13 @@
 
 [Project documentation](../README.md) · [Format and field order](FORMAT.md)
 
+[Clear Crystal Stories (2008)](ClearCS.md)
+
 The primary profile is Clear 2007. SDK 2011 differences are identified explicitly.
 This reference describes instruction purpose, record forms, parameters and algorithms;
 verification scenarios and observation histories are kept outside the reference.
 
-The catalog contains 129 opcodes in numeric order.
+The catalog contains 174 opcodes in numeric order.
 Not every command has a handler or a complete independent contract. Implementation
 status does not establish compatibility with every version, mode or parameter combination.
 
@@ -43,13 +45,13 @@ System subcommands: [0x0B / SYSTEM_CALLS.md](SYSTEM_CALLS.md).
 | 0x1C | [Dialogue, voice and read tracking](1C.md) | Control and text | Partial |
 | 0x1D | [Print-manager newline/return](1D.md) | Control and text | No handler |
 | 0x1E | [Clear text with optional fade](1E.md) | Control and text | Partial |
-| 0x20 | [Set up a group of characters](20.md) | Characters | Implemented |
+| 0x20 | [Set up a group of characters](20.md) | Characters | Partial |
 | 0x21 | [Remove multiple characters](21.md) | Characters | Implemented |
 | 0x22 | [Prepare character movement](22.md) | Characters | Implemented |
 | 0x23 | [Start prepared character movements](23.md) | Characters | Implemented |
 | 0x24 | [Wait for/interrupt group movement](24.md) | Characters | Implemented |
-| 0x25 | [Character entry / pose change](25.md) | Characters | Implemented |
-| 0x26 | [Character exit](26.md) | Characters | Implemented |
+| 0x25 | [Character entry / pose change](25.md) | Characters | Partial |
+| 0x26 | [Character exit](26.md) | Characters | Partial |
 | 0x27 | [Character movement by slot/coordinates](27.md) | Characters | Implemented |
 | 0x28 | [Config definition](28.md) | Definitions | Partial |
 | 0x29 | [Ordinary Save GUI definition](29.md) | Definitions | Partial |
@@ -115,12 +117,14 @@ System subcommands: [0x0B / SYSTEM_CALLS.md](SYSTEM_CALLS.md).
 | 0x69 | [Group layer fade](69.md) | Layers and interface | Partial |
 | 0x6A | [Wait for/finish a fade](6A.md) | Layers and interface | Partial |
 | 0x6B | [Key definitions](6B.md) | Layers and interface | Partial |
+| 0x6C | [Local Pos Correct](6C.md) | ClearCS | No handler |
+| 0x6D | [Def Key1](6D.md) | ClearCS | No handler |
 | 0x6E | [Billboard animation](6E.md) | Layers and interface | No handler |
 | 0x70 | [Blocking video playback](70.md) | Animation | Partial |
 | 0x71 | [Start a movie asynchronously](71.md) | Animation | Approximation |
 | 0x72 | [Finish/wait for a movie](72.md) | Animation | Approximation |
 | 0x73 | [View animation (cmdViewAnimation)](73.md) | Animation | Partial |
-| 0x74 | [Start DLT animation in a slot/layer](74.md) | Animation | Partial |
+| 0x74 | [Start DLT animation in a slot or layer, including ClearCS mask targets](74.md) | Animation | Partial |
 | 0x75 | [Finish DLT animation](75.md) | Animation | Partial |
 | 0x76 | [Initialize animation](76.md) | Animation | Partial |
 | 0x77 | [Execute prepared animation](77.md) | Animation | Partial |
@@ -132,10 +136,14 @@ System subcommands: [0x0B / SYSTEM_CALLS.md](SYSTEM_CALLS.md).
 | 0x7E | [Pause Delta animation](7E.md) | Animation | Partial |
 | 0x7F | [Resume Delta animation](7F.md) | Animation | Partial |
 | 0x80 | [Initialize a Weather effect](80.md) | Audio and video | Partial |
-| 0x81 | [Prepare Weather / a scrolling image](81.md) | Audio and video | Partial |
+| 0x81 | [Prepare Weather or a scrolling layer, including ClearCS fog](81.md) | Audio and video | Partial |
 | 0x82 | [Start Weather](82.md) | Audio and video | Partial |
 | 0x83 | [Finish Weather](83.md) | Audio and video | Partial |
+| 0x84 | [Cg Mode](84.md) | ClearCS | No handler |
+| 0x86 | [Clip view and actor focus](86.md) | ClearCS | Partial |
+| 0x87 | [Leave Clip View](87.md) | ClearCS | No handler |
 | 0x88 | [Camera/scene shake](88.md) | Audio and video | Partial |
+| 0x8A | [Ctrl Layer](8A.md) | ClearCS | No handler |
 | 0x8B | [Layer input control](8B.md) | Audio and video | Partial |
 | 0x8C | [End scenario (shared branch with 0x18)](8C.md) | Audio and video | No handler |
 | 0x8D | [Initialize a Fire effect](8D.md) | Audio and video | No handler |
@@ -152,6 +160,45 @@ System subcommands: [0x0B / SYSTEM_CALLS.md](SYSTEM_CALLS.md).
 | 0x99 | [Start Parax2/animation](99.md) | Extensions and system commands | No handler |
 | 0x9A | [Finish Parax2](9A.md) | Extensions and system commands | No handler |
 | 0x9B | [Control Parax2](9B.md) | Extensions and system commands | No handler |
+| 0x9D | [Prepare Mirror](9D.md) | ClearCS | No handler |
+| 0x9E | [Exec Mirror](9E.md) | ClearCS | No handler |
+| 0x9F | [Exit Mirror](9F.md) | ClearCS | No handler |
+| 0xA0 | [Create a layer clipping mask](A0.md) | ClearCS | Partial |
+| 0xA1 | [Set Clipper](A1.md) | ClearCS | No handler |
+| 0xA2 | [Remove layer clipping masks](A2.md) | ClearCS | Partial |
+| 0xA3 | [Init Firefly](A3.md) | ClearCS | No handler |
+| 0xA4 | [Prepare Firefly](A4.md) | ClearCS | No handler |
+| 0xA5 | [Exec Firefly](A5.md) | ClearCS | No handler |
+| 0xA6 | [Exit Firefly](A6.md) | ClearCS | No handler |
+| 0xA7 | [Color filter for current and future actors](A7.md) | ClearCS | Partial |
+| 0xA8 | [Init Color Filter](A8.md) | ClearCS | No handler |
+| 0xA9 | [Prepare Color Filter](A9.md) | ClearCS | No handler |
+| 0xAA | [Exec Color Filter](AA.md) | ClearCS | No handler |
+| 0xAB | [Exit Color Filter](AB.md) | ClearCS | No handler |
+| 0xAC | [Prepare Evaporation](AC.md) | ClearCS | No handler |
+| 0xAD | [Exec Evaporation](AD.md) | ClearCS | No handler |
+| 0xAE | [Exit Evaporation](AE.md) | ClearCS | No handler |
+| 0xAF | [Init Fireworks](AF.md) | ClearCS | No handler |
+| 0xB0 | [Ctrl Fireworks](B0.md) | ClearCS | No handler |
+| 0xB1 | [Exec Fireworks](B1.md) | ClearCS | No handler |
+| 0xB2 | [Exit Fireworks](B2.md) | ClearCS | No handler |
+| 0xB3 | [Create Camera](B3.md) | ClearCS | No handler |
+| 0xB4 | [Prepare Camera](B4.md) | ClearCS | No handler |
+| 0xB5 | [Enter Camera](B5.md) | ClearCS | No handler |
+| 0xB6 | [Leave Camera](B6.md) | ClearCS | No handler |
+| 0xB7 | [Destroy Camera](B7.md) | ClearCS | No handler |
+| 0xB8 | [Enter Mes Link](B8.md) | ClearCS | No handler |
+| 0xB9 | [Leave Mes Link](B9.md) | ClearCS | No handler |
+| 0xBA | [Set Camera](BA.md) | ClearCS | No handler |
+| 0xBB | [Clear Camera](BB.md) | ClearCS | No handler |
+| 0xBC | [Correct Character](BC.md) | ClearCS | No handler |
+| 0xBD | [Set Done Flag](BD.md) | ClearCS | No handler |
+| 0xBE | [Set System Sound](BE.md) | ClearCS | No handler |
+| 0xBF | [Action](BF.md) | ClearCS | No handler |
+| 0xC0 | [Start TK timer](C0.md) | ClearCS | Partial |
+| 0xC1 | [Check TK timer](C1.md) | ClearCS | Partial |
+| 0xC2 | [Control TK timer](C2.md) | ClearCS | No handler |
+| 0xC3 | [Def Crypt Key](C3.md) | ClearCS | No handler |
 
 ## Shared mechanisms
 

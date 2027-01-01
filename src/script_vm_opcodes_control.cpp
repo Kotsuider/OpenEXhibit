@@ -88,17 +88,40 @@ void ScriptVM::executeControlOpcode(const RldOpcode& op) {
         }
 
         case 0x11: { // JUMP_SCRIPT
-            if (op.strs.size() > 1 && !m_gameState.evalCondition(op.strs[1])) {
+            std::string target;
+            std::string condition;
+            if (op.parameterVersion == 2 && !op.strs.empty()) {
+                // CSV form: target,condition,field2 (field2 semantics unrecovered).
+                const std::string& raw = op.strs[0];
+                const size_t c1 = raw.find(',');
+                if (c1 == std::string::npos) {
+                    target = raw;
+                } else {
+                    target = raw.substr(0, c1);
+                    const size_t c2 = raw.find(',', c1 + 1);
+                    condition = (c2 == std::string::npos)
+                        ? raw.substr(c1 + 1)
+                        : raw.substr(c1 + 1, c2 - c1 - 1);
+                }
+            } else {
+                target = op.strs.empty() ? "" : op.strs[0];
+                if (op.strs.size() > 1) condition = op.strs[1];
+            }
+            if (!condition.empty() && !m_gameState.evalCondition(condition)) {
                 m_ip++;
                 break;
             }
-            std::string target = op.strs.empty() ? "" : op.strs[0];
             if (target == "exit") {
                 if (m_engine) m_engine->quit();
                 m_vmState = VmState::Halted;
                 return;
             }
-            loadScript(target);
+            if (target.empty() || !loadScript(target)) {
+                std::cerr << "[ScriptVM] Failed to switch scenario '" << target
+                          << "' at " << m_currentScriptPath << ":" << m_ip << "; advancing\n";
+                m_ip++;
+                return;
+            }
             return;
         }
 

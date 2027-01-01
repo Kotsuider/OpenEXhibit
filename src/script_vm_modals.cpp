@@ -25,6 +25,7 @@ void ScriptVM::finishClosedModals() {
     if(!m_saveLoadMenu.isOpen() && m_saveLoadResultRegister>=0) {
         // Successful loads clear this register before replacing the scene;
         // only cancellation should supply the caller's zero result.
+        m_deferredLoad=false;m_pendingSlot=-1;
         m_gameState.setScriptR(m_saveLoadResultRegister,0);
         m_saveLoadResultRegister=-1;
     }
@@ -38,8 +39,12 @@ bool ScriptVM::updateModal(float deltaMs) {
                 if(m_dialogResultRegister>=0)m_gameState.setScriptR(m_dialogResultRegister,*result);
                 m_dialogResultRegister=-1;resumeWait(VmState::WaitingUserDialog);
             } else if(*result==m_textboxUI.dialogYesValue()) {
-                if(purpose==DialogPurpose::Quit){if(m_engine)m_engine->quit();}
-                else loadScript("rld/title.rld");
+                const bool quitting=purpose==DialogPurpose::Quit;
+                const auto target=m_systemTargets[quitting?0:1];
+                if(target.empty() || !loadScript(target)){
+                    if(quitting){if(m_engine)m_engine->quit();}
+                    else loadScript("rld/title.rld");
+                }
             }
         }
         return true;

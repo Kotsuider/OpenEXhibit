@@ -37,3 +37,9 @@ incomplete operations. `original_save_*` handles native formats/metadata;
 `script_vm_quick_*` handle scene snapshots. Android profiles are separated
 from game resources and from each other. Desktop profiles are not copied
 into mobile profiles automatically.
+
+## Clear Crystal Stories (clearfd)
+
+New system data starts local settings at S43 + twice the character count. Existing system files retain their stored bases. Native saves use five actor records at R100–139, T8 offsets and focus, R7–9 view, T3 masks and T4 color filter. Earlier four-slot OpenEXhibit files are not migrated. Quick and Enhanced snapshots store per-layer mask bindings, camera motion and per-actor tint separately. Older snapshots fall back to scenario reconstruction, which may differ across branches.
+
+Native ClearCS saves preserve a nonempty T5 and write an inactive camera record for an empty T5. R78 is zero. T8 stores offsets and focus by actor ID. A quick menu load checks the 5C instruction preceding IP, the button group and the result register.

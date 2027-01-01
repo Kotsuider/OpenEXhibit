@@ -10,6 +10,41 @@
 namespace OpenEXhibit {
 using namespace vm_detail;
 
+bool ScriptVM::renderClippedLayer(SDL_Renderer* renderer,const UILayer& layer,int dx,int dy){
+    if(m_clipMasks.empty() || !layer.texture)return false;
+    const auto binding=m_clipMasks.find(clipSlotFor(layer));
+    if(binding==m_clipMasks.end())return false;
+    const auto* mask=&binding->second.image;
+    const auto* source=m_uiLayerMgr.layerSurface(layer.layerId);
+    if(!source || source->width<=0 || source->height<=0 || layer.width<=0 || layer.height<=0)return false;
+    const int left=layer.x+layer.offsetX+dx,top=layer.y+layer.offsetY+dy;
+    SDL_Rect bounds{left,top,layer.width,layer.height},screen{0,0,mask->width,mask->height},visible{};
+    if(!SDL_IntersectRect(&bounds,&screen,&visible))return true;
+    int tw=0,th=0;
+    if(m_clipScratch)SDL_QueryTexture(m_clipScratch.get(),nullptr,nullptr,&tw,&th);
+    if(tw!=mask->width || th!=mask->height){
+        m_clipScratch.reset(SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,mask->width,mask->height),SDL_DestroyTexture);
+        if(!m_clipScratch)return false;
+        SDL_SetTextureBlendMode(m_clipScratch.get(),SDL_BLENDMODE_BLEND);
+    }
+    void* pixels=nullptr;int pitch=0;
+    if(SDL_LockTexture(m_clipScratch.get(),&visible,&pixels,&pitch)!=0)return false;
+    for(int y=0;y<visible.h;++y){
+        auto* out=static_cast<Uint8*>(pixels)+size_t(y)*pitch;
+        const int sy=int(int64_t(visible.y+y-top)*source->height/layer.height);
+        for(int x=0;x<visible.w;++x,out+=4){
+            const int sx=int(int64_t(visible.x+x-left)*source->width/layer.width);
+            const auto* in=&source->pixels[4*(size_t(sy)*source->width+sx)];
+            const auto coverage=mask->pixels[4*(size_t(visible.y+y)*mask->width+visible.x+x)];
+            out[0]=in[0];out[1]=in[1];out[2]=in[2];out[3]=Uint8((in[3]*coverage+127)/255);
+        }
+    }
+    SDL_UnlockTexture(m_clipScratch.get());
+    SDL_SetTextureAlphaMod(m_clipScratch.get(),Uint8(std::clamp(layer.alpha,0.f,1.f)*255));
+    SDL_RenderCopy(renderer,m_clipScratch.get(),&visible,&visible);
+    return true;
+}
+
 void ScriptVM::render(SDL_Renderer* renderer) {
     int vWidth = m_engine ? m_engine->getLogicalWidth() : 800;
     int vHeight = m_engine ? m_engine->getLogicalHeight() : 600;
@@ -47,6 +82,19 @@ void ScriptVM::render(SDL_Renderer* renderer) {
     int shakeX = m_camera.getShakeOffsetX()+m_sceneOffsetX;
     int shakeY = m_camera.getShakeOffsetY()+m_sceneOffsetY;
 
+    // Composite the scene before applying the character-centred viewport.
+    SDL_Texture* previousTarget=SDL_GetRenderTarget(renderer);
+    bool clipping=false;
+    if(m_clipView.hasCustomViewport() && !m_videoPlayer.isPlaying() && !m_videoPlayer.isFadingOut()){
+        if(!m_clipTarget)m_clipTarget.reset(SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA8888,
+            SDL_TEXTUREACCESS_TARGET,vWidth,vHeight),SDL_DestroyTexture);
+        if(m_clipTarget && previousTarget!=m_clipTarget.get() && SDL_SetRenderTarget(renderer,m_clipTarget.get())==0){
+            clipping=true;
+            SDL_SetRenderDrawColor(renderer,0,0,0,255);
+            SDL_RenderClear(renderer);
+        }
+    }
+
     // 1. Background Layer (Panorama or Static/Crossfade)
     SDL_Rect dstRect = {shakeX, shakeY, vWidth, vHeight};
 
@@ -82,39 +130,69 @@ void ScriptVM::render(SDL_Renderer* renderer) {
     if (m_videoPlayer.isPlaying() || m_videoPlayer.isFadingOut()) return;
 
     const bool composedOutgoing=m_drawZoom.active&&m_drawZoom.stage<2&&!m_drawZoom.outgoingPicture.pixels.empty();
+    // ClearCS scroll planes and mask animations on back layers precede actors.
+    std::set<int> behindActors;
+    if(!composedOutgoing && EngineConfig::instance().clearCS()){
+        for(const auto& slot:m_panorama.slots)if(slot.running)
+            for(const auto& e:slot.entries)if(e.layer==0){
+                const auto* l=m_uiLayerMgr.getLayer(e.layer);
+                if(l && l->generation==e.generation && !l->stillHidden)behindActors.insert(e.layer);
+            }
+        for(const auto& [key,a]:m_animations)
+            if(a.layerId>=300 && a.layerId<400 && a.anim && a.anim->isMaskTarget()){
+                const auto* l=m_uiLayerMgr.getLayer(a.layerId);
+                if(l && !l->stillHidden)behindActors.insert(a.layerId);
+            }
+        if(!behindActors.empty())m_uiLayerMgr.render(renderer,&behindActors,m_sceneOffsetX,m_sceneOffsetY);
+    }
     // 2. Character Sprites
     if(!composedOutgoing)m_charMgr.render(renderer, vWidth, vHeight, shakeX, shakeY);
 
-    // 3. Overlay Animations
-    for (const auto& pair : m_animations) {
-        if (!composedOutgoing&&pair.second.anim && pair.second.started&&!m_uiLayerMgr.hasLayer(pair.second.layerId)) {
-            if(const auto* hidden=m_uiLayerMgr.getLayer(pair.second.layerId);hidden&&hidden->stillHidden)continue;
-            int posX = shakeX + pair.second.x;
-            int posY = shakeY + pair.second.y;
-            const auto* layer = m_uiLayerMgr.getLayer(pair.second.layerId);
-            if (layer) {
-                posX = shakeX + layer->x + layer->offsetX;
-                posY = shakeY + layer->y + layer->offsetY;
+    // 86 transforms layers strictly below the cutoff. Render the rest
+    // after restoring the previous target (which can itself be a capture).
+    const auto renderOverlays=[&](bool belowCutoff){
+        // 3. Overlay Animations
+        for (const auto& pair : m_animations) {
+            if (clipping && (pair.second.layerId<m_clipLayer)!=belowCutoff)continue;
+            if (!composedOutgoing&&pair.second.anim && pair.second.started&&!m_uiLayerMgr.hasLayer(pair.second.layerId)) {
+                if(const auto* hidden=m_uiLayerMgr.getLayer(pair.second.layerId);hidden&&hidden->stillHidden)continue;
+                int posX = shakeX + pair.second.x;
+                int posY = shakeY + pair.second.y;
+                const auto* layer = m_uiLayerMgr.getLayer(pair.second.layerId);
+                if (layer) {
+                    posX = shakeX + layer->x + layer->offsetX;
+                    posY = shakeY + layer->y + layer->offsetY;
+                }
+                pair.second.anim->render(renderer, posX, posY);
             }
-            pair.second.anim->render(renderer, posX, posY);
         }
-    }
 
-    // 4. UI Layer Manager (billboards, interactive buttons and panels from 0x5E, 0x5B)
-    std::set<int> selectedPictureLayers;
-    if(m_capturingPicture||composedOutgoing){
-        for(const auto& [id,layer]:m_uiLayerMgr.layers()){
-            if(m_capturingPicture&&id<100)continue;
-            const auto captured=m_drawZoom.capturedLayers.find(id);
-            if(composedOutgoing&&captured!=m_drawZoom.capturedLayers.end()&&captured->second==layer.generation)continue;
-            selectedPictureLayers.insert(id);
-        }
-        m_uiLayerMgr.render(renderer,&selectedPictureLayers,m_sceneOffsetX,m_sceneOffsetY);
-    }else m_uiLayerMgr.render(renderer,nullptr,m_sceneOffsetX,m_sceneOffsetY);
+        // 4. UI Layer Manager (billboards, interactive buttons and panels from 0x5E, 0x5B)
+        std::set<int> selectedPictureLayers;
+        if(clipping||m_capturingPicture||composedOutgoing||!behindActors.empty()){
+            for(const auto& [id,layer]:m_uiLayerMgr.layers()){
+                if(behindActors.count(id))continue;
+                if(clipping && (id<m_clipLayer)!=belowCutoff)continue;
+                if(!m_capturingPicture && !composedOutgoing && layer.stillHidden)continue;
+                if(m_capturingPicture&&id<100)continue;
+                const auto captured=m_drawZoom.capturedLayers.find(id);
+                if(composedOutgoing&&captured!=m_drawZoom.capturedLayers.end()&&captured->second==layer.generation)continue;
+                selectedPictureLayers.insert(id);
+            }
+            m_uiLayerMgr.render(renderer,&selectedPictureLayers,m_sceneOffsetX,m_sceneOffsetY);
+        }else m_uiLayerMgr.render(renderer,nullptr,m_sceneOffsetX,m_sceneOffsetY);
+    };
+    if(clipping){
+        renderOverlays(true);
+        SDL_SetRenderTarget(renderer,previousTarget);
+        renderTextureViewport(renderer,m_clipTarget.get(),m_clipView.getCurrent(),{0,0,vWidth,vHeight});
+    }
+    renderOverlays(false);
     if(m_capturingPicture)return;
 
     // 5. Textbox and Text Layer (Authentic Plate, Navigation Buttons & Metrics)
-    if (m_dialogue.currentAlpha > 0.01f) {
+    if (m_dialogue.currentAlpha > 0.01f &&
+        !(EngineConfig::instance().legacyRetouch && !m_textboxUI.questionOptions().empty())) {
         std::string subText;
         if (m_dialogue.typewriterComplete) {
             subText = m_dialogue.text;
@@ -186,7 +264,7 @@ void ScriptVM::render(SDL_Renderer* renderer) {
         SDL_RenderFillRect(renderer, &fullScreen);
     }
 
-    if (!m_textboxUI.isBacklogOpen()) m_textboxUI.renderQuestion(renderer);
+    if (!m_textboxUI.isBacklogOpen()) m_textboxUI.renderQuestion(renderer,m_dialogue.text);
     m_textboxUI.renderSaveNotice(renderer);
     m_textboxUI.renderQuitConfirmation(renderer);
 

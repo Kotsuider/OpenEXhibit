@@ -1,4 +1,6 @@
 #include "character_manager.h"
+#include "character_position.h"
+#include "engine_config.h"
 #include <algorithm>
 
 namespace OpenEXhibit {
@@ -24,7 +26,12 @@ uint32_t CharacterManager::enterCharacter(const std::vector<int32_t>& args,uint3
     if(m_renderer)SDL_RenderGetLogicalSize(m_renderer,&width,&height);
     if(width<=0)width=800;
     if(height<=0)height=600;
-    const int slot=args[3]==-12345?(present?old.slot:(width/2+50)/100):args[3];
+    const bool smallActor=EngineConfig::instance().legacyRetouch && (id==21 || id==22);
+    // On first appearance an unspecified position uses the actor's home
+    // slot. Subsequent changes keep the current position.
+    const int defaultSlot=EngineConfig::instance().legacyRetouch
+        ? (smallActor?1:(id==5?5:4)) : (width/2+50)/100;
+    const int slot=args[3]==-12345?(present?old.slot:defaultSlot):args[3];
     const bool bodyChanged=!present||pose!=old.poseId;
     const bool faceChanged=present&&face!=old.faceId;
     const bool positionChanged=slot>=0&&(!present||slot!=old.slot);
@@ -39,12 +46,13 @@ uint32_t CharacterManager::enterCharacter(const std::vector<int32_t>& args,uint3
         oldDef->second.groupId>=0&&oldDef->second.groupId==definition->second.groupId;
     if(bodyChanged){
         if(mode!=255&&mode!=253&&mode!=519){
-            if((slot<0||slot>19)&&offsetX==0&&offsetY==0)mode=255;
+            const bool visiblePosition=CharacterPositionWord(slot).visible();
+            if(!visiblePosition&&offsetX==0&&offsetY==0)mode=255;
             else {
                 if(mode>25&&mode<38){
-                    if(present&&old.slot>=0&&old.slot<20)mode=9;
+                    if(present&&CharacterPositionWord(old.slot).visible())mode=9;
                     else if(present&&old.slot==slot)mode=9;
-                    else if(mode==33&&(slot<0||slot>19))mode=9;
+                    else if(mode==33&&!visiblePosition)mode=9;
                 }
                 if(samePoseGroup)mode=1;
             }
@@ -87,6 +95,8 @@ uint32_t CharacterManager::enterCharacter(const std::vector<int32_t>& args,uint3
     current.offsetX=current.offsetY=0;
     const auto end=characterSlotPosition(id,slot);
     moveCharacterAbsolute(id,end.first,end.second,0);
+    current.filterColor=m_filterColor;
+    current.filterStrength=m_filterStrength;
     current.effectKind=kind;current.effectValue=value;
     if(kind==1)applyCharacterPalette(id,value);
     const float coverage=kind==2?std::clamp(value,0,16)/16.0f:1.0f;
@@ -107,7 +117,9 @@ uint32_t CharacterManager::enterCharacter(const std::vector<int32_t>& args,uint3
         wait=fadeMs;
     }
     else if(mode==31||mode==33||mode==35){
-        auto start=present?oldPosition:characterSlotPosition(id,mode==31?-1:(mode==35?-2:slot+20));
+        auto start=present?oldPosition:
+            (mode==33&&CharacterPositionWord(slot).packed()?std::make_pair(end.first,height):
+             characterSlotPosition(id,mode==31?-1:(mode==35?-2:slot+20)));
         moveCharacterAbsolute(id,start.first,start.second,0);
     }
     // A newly allocated surface clears checkUpdate's position bit in enterEngine.

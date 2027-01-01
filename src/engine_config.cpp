@@ -24,7 +24,7 @@ std::string EngineConfig::getUserPath(const std::string& filename) const {
     std::replace(norm.begin(),norm.end(),'\\','/');
     const fs::path file(norm);
     if(file.is_absolute())return file.lexically_normal().string();
-    return (fs::path(userFolder)/file).lexically_normal().string();
+    return (utf8Path(userFolder)/file).lexically_normal().u8string();
 }
 
 std::vector<std::string> EngineConfig::splitUtf8Chars(const std::string& str) {
@@ -213,6 +213,11 @@ void EngineConfig::applySetting(const std::string& section, const std::string& k
         else std::cerr << "[EngineConfig] Expected rld or an RLD filename: " << key << '\n';
         return;
     }
+    if (section == "setting" && key == "eudc") {
+        eudcPath = val;
+        return;
+    }
+    if (key == "legacy_retouch") { legacyRetouch = val=="1"; return; }
     if (key == "priority_folders") {
         priorityFolders.clear();
         std::istringstream folders(val);
@@ -307,7 +312,7 @@ void EngineConfig::applySetting(const std::string& section, const std::string& k
 }
 
 void EngineConfig::parseIniFile(const std::string& filePath) {
-    std::ifstream file(filePath, std::ios::binary);
+    std::ifstream file(utf8Path(filePath), std::ios::binary);
     if (!file.is_open()) return;
 
     std::string currentSection;
@@ -318,6 +323,7 @@ void EngineConfig::parseIniFile(const std::string& filePath) {
 }
 
 bool EngineConfig::load(const std::string& exhibitIniPath, const std::string& openExhibitIniPath) {
+    eudcPath.clear();
     debugConsole = true;
     debugOverlay = true;
     modernRule = false;
@@ -359,11 +365,31 @@ bool EngineConfig::load(const std::string& exhibitIniPath, const std::string& op
         }
     }
 
+    // Load optional data-driven asset alias map (e.g., generated for legacy layouts).
+    if (const auto mapPath = m_paths.resolve("rld/asset_map.txt", priorityFolders); !mapPath.empty()) {
+        if (m_paths.loadAliases(mapPath)) {
+            std::cout << "[EngineConfig] Loaded asset alias map: " << mapPath << std::endl;
+        }
+    }
+
+    layerImages.clear();
+    if(legacyRetouch){
+        const auto file=resolvePath("rld/layer_images.txt");
+        if(!file.empty()){
+            std::ifstream meta(utf8Path(file));
+            std::string path;
+            uint32_t value;
+            while(meta>>path>>value){
+                auto resolved=resolvePath(path);
+                if(!resolved.empty())layerImages[resolved]=value;
+            }
+        }
+    }
     userFolder = m_paths.userDirectory(userFolder);
 
     // Ensure userFolder directory exists
     std::error_code ec;
-    fs::create_directories(userFolder, ec);
+    fs::create_directories(utf8Path(userFolder), ec);
 
     // Build remapping lookup table
     buildCharMap();

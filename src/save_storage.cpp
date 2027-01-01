@@ -1,4 +1,5 @@
 #include "save_storage.h"
+#include "project_paths.h"
 #include "save_text_codec.h"
 #include <chrono>
 #include <filesystem>
@@ -35,7 +36,7 @@ bool simple(const std::string& name) {
 }
 }
 std::vector<uint8_t> readSaveBytes(const std::string& path) {
-    std::ifstream in(path,std::ios::binary|std::ios::ate);
+    std::ifstream in(utf8Path(path),std::ios::binary|std::ios::ate);
     if(!in||in.tellg()<0||in.tellg()>64*1024*1024)throw std::runtime_error("Cannot read save file: "+path);
     std::vector<uint8_t> result(static_cast<size_t>(in.tellg()));in.seekg(0);
     if(!result.empty()&&!in.read(reinterpret_cast<char*>(result.data()),std::streamsize(result.size())))throw std::runtime_error("Save read failed");
@@ -43,7 +44,7 @@ std::vector<uint8_t> readSaveBytes(const std::string& path) {
 }
 bool recoverSaveTransaction(const std::string& folder,std::string& error) {
     try {
-        const auto root=fs::path(folder),journal=root/".openexhibit-save.pending";
+        const auto root=utf8Path(folder),journal=root/".openexhibit-save.pending";
         if(!fs::exists(journal)){error.clear();return true;}
         std::ifstream in(journal);std::string backup,first,second;
         int hadFirst=-1,hadSecond=-1;
@@ -64,7 +65,7 @@ bool recoverSaveTransaction(const std::string& folder,std::string& error) {
         const auto old=root/"openexhibit-backups"/backup;
         if(fs::exists(old/"COMMITTED")){fs::remove(journal);error.clear();return true;}
         for(const auto& item:files) {
-            if(item.second){write(root/(item.first+".recover"),readSaveBytes((old/item.first).string()));replace(root/(item.first+".recover"),root/item.first);}
+            if(item.second){write(root/(item.first+".recover"),readSaveBytes((old/item.first).u8string()));replace(root/(item.first+".recover"),root/item.first);}
             else {std::error_code ec;fs::remove(root/item.first,ec);if(ec)throw std::runtime_error(ec.message());}
         }
         fs::remove(journal);error.clear();return true;
@@ -78,9 +79,9 @@ bool commitSaveFiles(const std::string& folder,const std::string& snapshotName,c
         if(!simple(snapshotName)||!simple(indexName)||snapshotName==indexName)throw std::runtime_error("Invalid save filenames");
         if(!systemName.empty()&&(!simple(systemName)||systemName==snapshotName||systemName==indexName))
             throw std::runtime_error("Invalid system filename");
-        fs::create_directories(folder);
+        const auto root=utf8Path(folder);
+        fs::create_directories(root);
         if(!recoverSaveTransaction(folder,error))return false;
-        const auto root=fs::path(folder);
         const auto id=std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
         const auto old=root/"openexhibit-backups"/id;fs::create_directories(old);
         const bool hadFirst=fs::exists(root/snapshotName),hadSecond=fs::exists(root/indexName);
@@ -149,7 +150,8 @@ uint32_t currentSaveTimeKey() {
 bool commitSaveIndex(const std::string& folder,const std::string& name,const std::vector<uint8_t>& bytes,std::string& error) {
     try{
         if(!simple(name))throw std::runtime_error("Invalid index filename");
-        fs::create_directories(folder);const auto root=fs::path(folder);
+        const auto root=utf8Path(folder);
+        fs::create_directories(root);
         if(!recoverSaveTransaction(folder,error))return false;
         const auto backup=root/"openexhibit-backups"/std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
         fs::create_directories(backup);if(fs::exists(root/name))fs::copy_file(root/name,backup/name);

@@ -1,5 +1,6 @@
 #include "script_vm.h"
 #include "engine.h"
+#include "engine_config.h"
 #include "script_vm_internal.h"
 #include <algorithm>
 #include <cstring>
@@ -62,6 +63,15 @@ void ScriptVM::executeWeather(const RldOpcode& op) {
         Panorama::Entry e;e.layer=n(1);e.dx=n(3);e.dy=n(4);e.interval=std::max(1,n(5));e.coverage=n(6);
         if(!GyuLoader::loadFromFile(resolvePath(f[2]),e.source)||e.source.width<=0||e.source.height<=0)
             throw std::runtime_error("cannot load scroll source: "+f[2]);
+        // ClearCS uses a low-range coverage plane for indexed scrolling fog.
+        // Expand only the private scroll image, never the cached GYU.
+        if(EngineConfig::instance().clearCS() && e.layer==0 && e.source.sourceDepth==8 && e.source.hasAlphaStream){
+            auto& pixels=e.source.pixels;
+            int peak=0;
+            for(size_t i=3;i<pixels.size();i+=4)peak=std::max(peak,int(pixels[i]));
+            if(peak>0 && peak<=19)
+                for(size_t i=3;i<pixels.size();i+=4)pixels[i]=uint8_t(std::min(255,16*pixels[i]));
+        }
         e.texture={GyuLoader::createTexture(m_engine->getRenderer(),e.source),SDL_DestroyTexture};
         if(!e.texture)throw std::runtime_error(SDL_GetError());
         if(e.layer>=0){

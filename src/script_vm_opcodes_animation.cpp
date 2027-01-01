@@ -84,6 +84,11 @@ void ScriptVM::executeAnimationOpcode(const RldOpcode& op) {
                         throw std::runtime_error("Cannot load DLT " + parts[2]);
                     if(interval>0) anim->setFrameDelay(uint32_t(interval));
                     ensureDeltaSurface(layer,number(6),number(7),number(8),number(9),*anim);
+                    const int flags=count>12?number(12):0;
+                    const auto* target=m_uiLayerMgr.getLayer(layer);
+                    const bool maskTarget=EngineConfig::instance().clearCS() && flags==1 &&
+                        target && target->pairedSurface && !target->texture && !target->hasColor;
+                    if(maskTarget)anim->setMaskTarget(true);
                     if(count>13&&parts[13]!="NULL"&&parts[13]!="-1"&&!parts[13].empty()){
                         const auto proxy=resolvePath(parts[13]);
                         if(proxy.empty()||!anim->prepareProxy(proxy))throw std::runtime_error("Cannot load DLT proxy");
@@ -98,7 +103,7 @@ void ScriptVM::executeAnimationOpcode(const RldOpcode& op) {
                     exitDeltaAnimation(slot,UINT32_MAX);
                     m_animations[slot]=std::move(entry);
                     if(layer>=0 && coverage>=0 && fade>0){m_waitingDeltaSlot=slot;m_vmState=VmState::WaitingDeltaFade;}
-                    if(number(10)!=-2 || (count>12 && number(12)!=0))
+                    if(number(10)!=-2 || (flags!=0 && !maskTarget))
                         std::cerr << "[ScriptVM] DLT surface/proxy variant is only partially supported\n";
                 } catch(const std::exception& error) {
                     std::cerr << "[ScriptVM] DLT: " << error.what() << '\n';

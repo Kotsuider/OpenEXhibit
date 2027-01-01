@@ -121,7 +121,7 @@ selected audio lifecycle. 4B: screen canvas copy/mask/dissolve/геометри�
 mask origins, без изменения прежнего indexed layer executor. 4C: outgoing picture
 capture безfixed UI/textbox, подавление повторного scene render и freeze конечного
 crop приrelease. Handycam: owned source crop replacement, repeated blend interruption,
-bit32, temporal history, smooth UV, freeze modified pixels на55. В QFX10 / Enhanced FXS1 фазы Handycam history и Weather сохраняются;
+bit32, temporal history, smooth UV, freeze modified pixels на55. В QFX11 / Enhanced FXS1 фазы Handycam history и Weather сохраняются;
 блокирующие 4A/4B/4C остаются запрещены. См. текущий контракт.
 
 Остаются: физические aliases/несуществующие UI/character surface destinations4B,

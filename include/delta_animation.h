@@ -33,6 +33,7 @@ struct AnimationChunk {
 
 // CPU state only: no SDL pointers and no replay of script commands on load.
 struct DeltaAnimationSnapshot {
+    bool maskTarget{false};
     std::string path;
     uint64_t fingerprint{0}, chunkIndex{0};
     int width{0}, height{0}, currentFrame{0};
@@ -71,6 +72,8 @@ public:
 
     // Отрисовка на экран
     void render(SDL_Renderer* renderer, int posX = 0, int posY = 0);
+    void setMaskTarget(bool enabled);
+    bool isMaskTarget() const { return m_maskTarget; }
 
     // Управление плавным затуханием (fade-in / fade-out)
     void startFadeIn(uint32_t durationMs, int coverage = 16);
@@ -106,6 +109,7 @@ public:
     bool isCompleted() const { return m_playbackStopped || (!m_isLooping && m_currentChunkIndex >= m_frameChunks.size()); }
 
 private:
+    bool parseLegacyFrames(const std::string& filepath);
     void parseChunks();
     void applyFrameChunk(const AnimationChunk& chunk);
     void updateSdlTexture();
@@ -119,7 +123,10 @@ private:
     uint32_t m_delayMs{42},m_defaultDelayMs{42},m_speedFrom{},m_speedTarget{},m_speedElapsed{},m_speedDuration{};
     std::vector<uint8_t> m_proxy;
     bool m_isLoaded{false};
+    bool m_isLegacyFormat{false};
     bool m_hasAlphaStream{false};
+    bool m_maskTarget{false};
+    bool m_clearBackgroundIndexOne{false};
     bool m_isLooping{true};
     bool m_playbackStopped{false};
     bool m_paused{false}; int m_pauseFrame{-1};
@@ -131,6 +138,7 @@ private:
     std::vector<uint8_t> m_alphaSurface;
     std::vector<uint8_t> m_baseColorSurface;
     std::vector<uint8_t> m_baseAlphaSurface;
+    std::vector<uint32_t> m_legacyBaseRgba;
     std::vector<uint32_t> m_rgbaBuffer;
 
     std::vector<AnimationChunk> m_frameChunks;

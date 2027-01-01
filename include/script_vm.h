@@ -43,6 +43,17 @@ public:
 
 private:
     friend struct ScriptVMGuiChecks;
+    void finishQuestion(int answer);
+#ifdef OPENEXHIBIT_DEBUG_BRIDGE
+    friend class DebugBridge;
+    bool m_debugClock{},m_debugHit{};
+    Uint32 m_debugTime{};
+    size_t m_debugStop{size_t(-1)};
+    std::string m_debugScript;
+    Uint32 scriptTicks() const {return m_debugClock?m_debugTime:SDL_GetTicks();}
+#else
+    Uint32 scriptTicks() const {return SDL_GetTicks();}
+#endif
     struct KeyBinding { SDL_Keycode key; int action,value; };
     std::vector<KeyBinding> m_keyBindings;
     std::array<int32_t,22> m_debugDefinition{};
@@ -50,8 +61,9 @@ private:
     enum class DialogPurpose { Quit,Title,Script };
     struct SceneExit {
         bool active{},committed{};
-        uint32_t duration{},total{},elapsed{},flags{};
-        int color{},layer{-1};
+        uint32_t duration{},total{},elapsed{},flags{},effects{};
+        bool extended{};
+        int color{},layer{-1},closeUp{-1};
     } m_sceneExit;
     void beginSceneExit(const RldOpcode& op);
     bool updateSceneExit(uint32_t deltaMs,bool finish);
@@ -227,6 +239,21 @@ private:
     UILayerManager m_uiLayerMgr;
     CharacterManager m_charMgr;
     Camera m_camera;
+    Camera m_clipView;
+    int m_clipLayer{256};
+    std::shared_ptr<SDL_Texture> m_clipTarget,m_clipScratch;
+    struct ClipMask { int first{},last{}; GyuImage image; std::string path; int flags{}; };
+    std::map<int,ClipMask> m_clipMasks;
+    bool renderClippedLayer(SDL_Renderer*,const UILayer&,int,int);
+    void setClipView(const RldOpcode& op,bool restoring);
+    void applySceneFilter(const RldOpcode& op,bool restoring);
+    void restoreSceneFilters();
+    int clipSlotFor(const UILayer& layer) const;
+    void removeClipMask(int slot);
+    SceneFilters captureFilters() const;
+    using ClipMasks=std::map<int,ClipMask>;
+    ClipMasks stageMasks(const SceneFilters& filters) const;
+    void applyFilters(const SceneFilters& filters,bool native,ClipMasks masks);
 
     RldScript m_script;
     std::string m_currentScriptPath;
@@ -238,6 +265,15 @@ private:
 
     VmState m_vmState{VmState::Running};
     int m_waitTimerMs{0};
+    struct ScriptTimer {
+        bool active{}, interruptible{}, waiting{};
+        Uint32 started{},deadline{};
+        std::string target;
+    } m_scriptTimer;
+    std::array<std::string,5> m_systemTargets{};
+    bool m_deferredLoad{},m_pendingAuto{};
+    int m_pendingSlot{-1};
+    void drawSystemStrip(const std::vector<std::string>& fields);
     bool m_blockingScriptWait{false};
     int m_waitingLayerId{-1};
     int m_waitingAudioGroup{-1};
@@ -258,6 +294,9 @@ private:
     int m_waitingSoundSlot{0};
     bool m_waitingSoundVoice{false},m_waitingVoiceFade{false};
     int m_menuTargetReg{1300};
+    int m_menuTimeout{-1};
+    Uint32 m_menuStarted{};
+    void finishMenu(int result);
 
     // Visual assets
     int m_currentBgId{-1};

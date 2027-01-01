@@ -115,7 +115,7 @@ and mask origins without replacing the indexed-layer executor.4C captures
 outgoing scenes without fixed UI/textbox, suppresses duplicate rendering and
 freezes final crops. Handycam includes owned cropped sources, repeated-blend
 interruption, bit 32, temporal history, smooth UV and frozen modified pixels on55.
-QFX10/Enhanced FXS1 store Handycam history and Weather phases;blocking4A/4B/4C
+QFX11/Enhanced FXS1 store Handycam history and Weather phases;blocking4A/4B/4C
 remain unsavable arbitrary states.
 
 Remaining:physical aliases/nonexistent UI or character destinations for 4B,

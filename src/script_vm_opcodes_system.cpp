@@ -10,9 +10,53 @@
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <cstdlib>
 
 namespace OpenEXhibit {
 using namespace vm_detail;
+
+// cmdExHIBIT 50: expand @expressions into digits, literal indices into individual cells.
+void ScriptVM::drawSystemStrip(const std::vector<std::string>& fields) {
+    const int id=m_gameState.evaluateScriptValue(fields.at(3));
+    const int x=m_gameState.evaluateScriptValue(fields.at(4)), y=m_gameState.evaluateScriptValue(fields.at(5));
+    const int count=std::stoi(fields.at(7));
+    const auto flags=std::stoul(fields.at(8),nullptr,0);
+    GyuImage strip;
+    if(id<0 || count<=0 || !GyuLoader::loadFromFile(fields.at(6),strip) || strip.width<count)
+        throw std::runtime_error("invalid strip");
+    const int w=strip.width/count;
+    std::vector<int> cells;
+    std::istringstream input(fields.at(9));
+    for(std::string token;std::getline(input,token,'.');){
+        if(token.empty())continue;
+        if(token[0]=='@'){
+            const auto value=m_gameState.evaluateScriptValue(token.substr(1));
+            for(char c:std::to_string(value))if(c>='0'&&c<='9')cells.push_back(c-'0');
+        }else cells.push_back(std::stoi(token));
+    }
+    if(cells.empty() || cells.size()>8192u/unsigned(w))return;
+    auto* renderer=m_engine->getRenderer();
+    if(!m_uiLayerMgr.hasLayer(id))
+        m_uiLayerMgr.createLayer(id,0,0,int(cells.size())*w,strip.height,"",nullptr);
+    else if((flags&0x8000) && x==0 && y==0 && EngineConfig::instance().clearCS())
+        m_uiLayerMgr.growClearedStrip(id,int(cells.size())*w,strip.height);
+    auto* dst=m_uiLayerMgr.layerSurface(id);
+    if(!dst)return;
+    if(flags&0x8000)std::fill(dst->pixels.begin(),dst->pixels.end(),0);
+    for(size_t i=0;i<cells.size();++i){
+        if(cells[i]<0 || cells[i]>=count)continue;
+        for(int row=0;row<strip.height;++row)for(int col=0;col<w;++col){
+            const int64_t dx=int64_t(x)+int(i)*w+col,dy=int64_t(y)+row;
+            if(dx<0 || dy<0 || dx>=dst->width || dy>=dst->height)continue;
+            const auto* src=&strip.pixels[(size_t(row)*strip.width+cells[i]*w+col)*4];
+            auto* out=&dst->pixels[(size_t(dy)*dst->width+dx)*4];
+            std::copy_n(src,4,out);
+        }
+    }
+    dst->sourceDepth=32;dst->indices.clear();dst->palette.clear();
+    dst->hasAlphaStream=true;
+    if(!m_uiLayerMgr.publishSurface(id,renderer))throw std::runtime_error("cannot publish strip");
+}
 
 void ScriptVM::executeSystemOpcode(const RldOpcode& op) {
     switch (op.op) {
@@ -59,6 +103,34 @@ void ScriptVM::executeSystemOpcode(const RldOpcode& op) {
             ++m_ip;break;
         }
 
+        case 0xC0: {
+            const auto c=definitionFields(op.strs.empty()?"":op.strs[0]);
+            m_scriptTimer={};
+            if(c.size()==3){
+                m_scriptTimer.active=true;
+                m_scriptTimer.started=scriptTicks();
+                m_scriptTimer.interruptible=(std::strtol(c[1].c_str(),nullptr,10)&1)!=0;
+                m_scriptTimer.target=c[2];
+            }
+            ++m_ip;break;
+        }
+        case 0xC1: {
+            if(op.args.size()==5 && m_scriptTimer.active){
+                const int low=std::max(0,op.args[1]);
+                const int high=op.args[2]<0?low:op.args[2];
+                const Uint32 elapsed=scriptTicks()-m_scriptTimer.started;
+                const bool early=elapsed<Uint32(high);
+                if(op.args[3]>=0)m_gameState.setScriptR(op.args[3],early?1:0);
+                if(early && elapsed<Uint32(low)){
+                    m_scriptTimer.deadline=Uint32(low);
+                    m_waitTimerMs=low-int(elapsed);
+                    m_scriptTimer.waiting=true;
+                    m_blockingScriptWait=true;
+                    m_vmState=VmState::WaitingDelay;
+                }
+            }
+            ++m_ip;break;
+        }
         case 0x0B: { // SYSTEM_CALL / EXTENSION
             if (!op.strs.empty() && m_engine) {
                 std::stringstream ss(op.strs[0]);
@@ -68,7 +140,36 @@ void ScriptVM::executeSystemOpcode(const RldOpcode& op) {
                 if (!parts.empty()) {
                     int cmd = -1;
                     try { cmd = std::stoi(parts[0]); } catch (...) {}
-                    if (cmd == 47) {
+                    if(cmd==24){
+                        const int slot=m_pendingSlot;
+                        m_pendingSlot=-1;m_deferredLoad=false;
+                        if(slot>=0){
+                            std::string error;
+                            const bool ok=(!m_pendingAuto && EngineConfig::instance().enhancedSaves)
+                                ?loadEnhancedSlot(slot,error)
+                                :loadOriginalSlot(m_pendingAuto?OriginalSaveKind::Auto:OriginalSaveKind::User,slot,error);
+                            if(ok)return;
+                            std::cerr<<"[ScriptVM] Prepared load: "<<error<<'\n';
+                        }
+                    }else if(cmd==27){m_textboxUI.setSkipMode(false);m_skipTimerMs=0;}
+                    else if(cmd==28){m_textboxUI.setAutoMode(false);m_autoTimerMs=0;}
+                    else if(cmd==30||cmd==35||cmd==38||cmd==41||cmd==50){
+                        try{
+                            const int index=cmd==50?0:std::stoi(parts.at(3));
+                            if(cmd==30 && unsigned(index)<m_systemTargets.size())m_systemTargets[index]=parts.at(4);
+                            if(cmd==35 && index==0)m_uiLayerMgr.setHoverSound(std::stoi(parts.at(4)));
+                            if(cmd==38 && unsigned(index)<32){
+                                const int base=m_gameState.getR(15);
+                                if(base>0 && base<INT32_MAX-4){
+                                    const uint32_t mask=1u<<index,old=m_gameState.getR(base+4);
+                                    m_gameState.setR(base+4,m_gameState.evaluateScriptValue(parts.at(4))?(old|mask):(old&~mask));
+                                }
+                            }
+                            if(cmd==41 && unsigned(index)<8 && std::stoi(parts.at(4))>=0)
+                                m_uiLayerMgr.exitSelectGroup(index,std::stoi(parts[4]),std::max(0,std::stoi(parts.at(5))),std::min(255,std::stoi(parts.at(6))));
+                            if(cmd==50)drawSystemStrip(parts);
+                        }catch(const std::exception& e){std::cerr<<"[ScriptVM] "<<m_currentScriptPath<<':'<<m_ip<<" system "<<cmd<<": "<<e.what()<<'\n';}
+                    }else if (cmd == 47) {
                         if (!m_gameState.applyScriptTitleCommand(op.strs[0])) {
                             std::cerr << "[ScriptVM] Invalid scenario title at "
                                       << m_currentScriptPath << ':' << m_ip << '\n';
@@ -147,6 +248,16 @@ void ScriptVM::executeSystemOpcode(const RldOpcode& op) {
                             const int reg = std::stoi(parts[1]);
                             const int x = parts.size() > 3 ? std::stoi(parts[3]) : -12345;
                             const int y = parts.size() > 4 ? std::stoi(parts[4]) : -12345;
+                            m_pendingSlot=-1;m_deferredLoad=false;
+                            // A scripted Load may return a selection before the caller's
+                            // cleanup subroutine. Only defer within this instruction block.
+                            for(size_t n=m_ip+1;n<m_script.size();++n){
+                                const auto& next=m_script[n];
+                                if(next.op==0x05 || next.op==0x2F || next.op==0x11 || next.op==0x17)break;
+                                if(next.op==0x0B && !next.strs.empty() && next.strs[0].rfind("24,",0)==0){
+                                    m_deferredLoad=reg>=0;break;
+                                }
+                            }
                             if (openSaveLoadMenu(SaveLoadMode::Load, reg, x, y)) {
                                 ++m_ip;
                                 return;

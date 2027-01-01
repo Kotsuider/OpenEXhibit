@@ -126,7 +126,7 @@ std::string FontResolver::findFontNameInScript(const std::string& rldPath) {
             const std::vector<std::string> tokens = splitTokens(raw);
 
             // DefMessageArea v0/v1/v2 have 19/21/22 header fields.
-            const size_t fontAt=op.parameterVersion>=2?22:op.parameterVersion==1?21:19;
+            const size_t fontAt=op.parameterVersion==5?37:op.parameterVersion>=2?22:op.parameterVersion==1?21:19;
             std::string name;
             if (tokens.size() > fontAt) {
                 if (looksLikeFontName(tokens[fontAt])) {

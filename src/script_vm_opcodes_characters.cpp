@@ -64,7 +64,7 @@ void ScriptVM::executeCharactersOpcode(const RldOpcode& op) {
                 std::cerr<<"[ScriptVM] Invalid character definition at "<<m_ip<<'\n';
             ++m_ip;break;
 
-        case 0x20: { // Four CSV groups: character,pose,face,position,effect,value,offsetX,offsetY.
+        case 0x20: { // Four v0 groups or five v1 groups after flags: character,pose,face,position,effect,value,offsetX,offsetY.
             auto& batch=m_characterEnterBatch;
             if(!batch.active){
                 batch={};batch.active=true;
@@ -75,14 +75,21 @@ void ScriptVM::executeCharactersOpcode(const RldOpcode& op) {
                 }else batch.fields.assign(op.args.begin(),op.args.end());
             }
             bool moving=false;
-            while(batch.next+7<batch.fields.size()&&batch.next<32){
+            const bool extended=op.parameterVersion==1;
+            if(extended && batch.fields.size()!=41){
+                std::cerr<<"[ScriptVM] "<<m_currentScriptPath<<':'<<m_ip<<" invalid 20 v1\n";
+                batch={};++m_ip;break;
+            }
+            if(extended && !batch.next){m_charMgr.enableFiveActorBatch();batch.next=1;}
+            const bool instant=extended && (batch.fields[0]&1);
+            while(batch.next+7<batch.fields.size()&&batch.next<(extended?41u:32u)){
                 const auto at=batch.next;batch.next+=8;
                 const int id=batch.fields[at];if(id<0)continue;
                 const std::vector<int32_t> enter={id,batch.fields[at+1],batch.fields[at+2],batch.fields[at+3],
-                    253,-1,0,batch.fields[at+4],batch.fields[at+5],batch.fields[at+6],batch.fields[at+7]};
+                    instant?1:253,-1,0,batch.fields[at+4],batch.fields[at+5],batch.fields[at+6],batch.fields[at+7]};
                 const auto duration=m_charMgr.enterCharacter(enter,0,enterMoveMs);
                 const auto it=m_charMgr.getActiveCharacters().find(id);
-                if(it!=m_charMgr.getActiveCharacters().end()&&it->second.visible){
+                if(!instant&&it!=m_charMgr.getActiveCharacters().end()&&it->second.visible){
                     batch.ids.push_back(id);batch.coverage.push_back(batch.fields[at+4]==2?batch.fields[at+5]:16);
                 }
                 // The original prepares sequentially, then fades all selected surfaces together.
@@ -100,6 +107,11 @@ void ScriptVM::executeCharactersOpcode(const RldOpcode& op) {
             for(size_t i=0;i<std::min<size_t>(4,op.args.size());++i){
                 const auto declarations=m_charMgr.nativeCharacters();
                 if(std::any_of(declarations.begin(),declarations.end(),[&](const auto& c){return c.charId==op.args[i];}))ids.push_back(op.args[i]);
+            }
+            if(EngineConfig::instance().legacyRetouch && op.args.size()==5 &&
+               std::all_of(op.args.begin(),op.args.begin()+4,[](int id){return id==-1;})){
+                for(const auto& pair:m_charMgr.getActiveCharacters())
+                    if(pair.second.visible)ids.push_back(pair.first);
             }
             const uint32_t flags=op.args.size()>4?uint32_t(op.args[4]):0;
             if(!(flags&1)&&(flags&2))bakeCharactersToBackground(ids);
@@ -140,7 +152,9 @@ void ScriptVM::executeCharactersOpcode(const RldOpcode& op) {
         }
 
         case 0x25: { // CMD_C_ENTER: all 7/9/11-int layouts are decoded by CharacterManager.
-            waitForMove(m_charMgr.enterCharacter(op.args,correctedTime(m_gameState.getR(17)),enterMoveMs));
+            const int fade=op.parameterVersion==1 && op.args.size()>=7 && op.args[4]==9 && op.args[6]>=0
+                ?op.args[6]:m_gameState.getR(17);
+            waitForMove(m_charMgr.enterCharacter(op.args,correctedTime(fade),enterMoveMs));
             m_ip++;
             break;
         }
@@ -154,11 +168,16 @@ void ScriptVM::executeCharactersOpcode(const RldOpcode& op) {
                 const bool backupLeave = op.args.size() > 1 && op.args[1] == 521;
                 if(backupLeave)bakeCharactersToBackground({charId});
                 const int leaveMode = op.args.size() > 1 ? op.args[1] : 9;
+                const bool expanded=op.parameterVersion==1 && op.args.size()>=6;
+                const auto fadeMs=correctedTime(expanded && op.args[4]>=0?op.args[4]:m_gameState.getR(18));
                 if (leaveMode == 31 || leaveMode == 33 || leaveMode == 35) {
-                    m_charMgr.slideCharacterOut(charId, leaveMode == 31 ? -1 : (leaveMode == 35 ? -2 : -3), leaveMoveMs);
-                    waitForMove(leaveMoveMs);
+                    const auto moveMs=expanded && op.args[3]>=0?correctedTime(op.args[3]):leaveMoveMs;
+                    m_charMgr.slideCharacterOut(charId, leaveMode == 31 ? -1 : (leaveMode == 35 ? -2 : -3), moveMs,
+                        expanded?op.args[5]:0,expanded && (op.args[2]&1)?int(fadeMs):-1);
+                    waitForMove(moveMs);
                 } else {
-                    const auto fade=leaveMode==9&&!backupLeave?correctedTime(m_gameState.getR(18)):0u;
+                    const bool fading=leaveMode==9 || (EngineConfig::instance().legacyRetouch && leaveMode==0);
+                    const auto fade=fading&&!backupLeave?fadeMs:0u;
                     m_charMgr.hideCharacter(charId,fade);waitForMove(fade);
                 }
             }

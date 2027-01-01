@@ -28,11 +28,9 @@ Prepared slots are invisible. A1ms minimum interval and SDL event loop avoid
 native division by zero/blocking threads. Negative targets also restore the
 original interval during a tween, a safe extension. Zero file intervals use 42 ms fallback.
 
-Quick QFX10 reads earlier versions1..9 and adds DLT interval/proxy state,
-full Camera phase, Handycam history/source, two Weather source-RGBA/scroll lists,
-scene offset, full dialogue and page index. SDL pointers are never serialized.
-Enhanced saves gain optional FXS1 with the same QFX payload and remain backward
-readable. Native save format is unchanged.
+Quick reads QFX versions 1–11. Version 11 adds one [0x74](../74.md) alpha target flag per active DLT stream. Versions 1–10 restore streams in color mode.
+
+The snapshot includes DLT interval and proxy state, camera phase, Handycam history and source, weather RGBA images and scroll phase, scene offset, dialogue and page index. SDL pointers are never serialized. Enhanced embeds the same payload in an optional FXS1 block. Native saves use a separate layout.
 
 Saves at dialogue/choice points may retain supported asynchronous phases.
 Blocking4A/4B/4C/SceneExit, video/audio fades and unfinished character transitions

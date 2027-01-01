@@ -13,6 +13,18 @@
 namespace fs = std::filesystem;
 
 namespace OpenEXhibit {
+void UILayerManager::growClearedStrip(int id,int width,int height) {
+    auto it=m_layers.find(id);
+    if(it==m_layers.end() || width<=0 || width>8192 || height<=0 || height>8192 ||
+       int64_t(width)*height>16777216)return;
+    auto& layer=it->second;
+    // Preserve layer identity, position and ongoing fades across counter updates.
+    if(!layer.texturePath.empty() || !layer.buttons.empty() || !layer.surfaceModified ||
+       layer.pairedSurface || layer.height!=height || layer.width>=width)return;
+    layer.width=width;
+    layer.surface={};
+}
+
 GyuImage* UILayerManager::layerSurface(int id) {
     auto it=m_layers.find(id);if(it==m_layers.end())return nullptr;
     auto& layer=it->second;auto& image=layer.surface;
@@ -123,13 +135,31 @@ SDL_Texture* UILayerManager::getOrCreateTexture(const std::string& relPath, SDL_
 // Button strips can omit alpha: the containing image supplies the shared
 // coverage mask. Keep this texture separate from the unmasked asset cache.
 SDL_Texture* UILayerManager::getOrCreateButtonTexture(const UILayer& layer, UIButton& button, SDL_Renderer* renderer) {
-    button.inheritsParentMask=false;
+    button.replacesParentArea=false;
     GyuImage image,parent;
     if(!GyuLoader::loadFromFile(button.texturePath,image))return nullptr;
-    if(image.hasAlphaStream)return getOrCreateTexture(button.texturePath,renderer);
+    const bool checkPlaceholder=EngineConfig::instance().clearCS() && button.kind==1;
+    if(image.hasAlphaStream && !checkPlaceholder)return getOrCreateTexture(button.texturePath,renderer);
     const bool parentLoaded=!layer.texturePath.empty()&&GyuLoader::loadFromFile(layer.texturePath,parent)&&
         parent.width==layer.width&&parent.height==layer.height;
-    button.inheritsParentMask=prepareButtonCoverage(image,parentLoaded?&parent:nullptr,
+    if(image.hasAlphaStream){
+        // ClearCS uses opaque white placeholders under transparent label strips.
+        // Keep real panel artwork visible, including partially white regions.
+        const int x=button.offsetX,y=button.offsetY,w=button.width,h=button.height;
+        if(parentLoaded && parent.hasAlphaStream && x>=0 && y>=0 && w>0 && h>0 &&
+           x<=parent.width-w && y<=parent.height-h){
+            button.replacesParentArea=true;
+            for(int row=y;row<y+h;++row){
+                const auto start=parent.pixels.begin()+4*(size_t(row)*parent.width+x);
+                if(!std::all_of(start,start+4*w,[](uint8_t v){return v==255;})){
+                    button.replacesParentArea=false;
+                    break;
+                }
+            }
+        }
+        return getOrCreateTexture(button.texturePath,renderer);
+    }
+    button.replacesParentArea=prepareButtonCoverage(image,parentLoaded?&parent:nullptr,
         {button.offsetX,button.offsetY,button.width,button.height});
     const std::string key="button-coverage:"+layer.texturePath+":"+button.texturePath+":"+
         std::to_string(button.offsetX)+":"+std::to_string(button.offsetY)+":"+std::to_string(button.width);
@@ -262,8 +292,9 @@ void UILayerManager::controlButton(int layerId,int buttonId,uint32_t flags){
         if(!b.isEnabled||b.visibleDepth<0){b.isHovered=false;b.isPressed=false;}
     }
 }
-void UILayerManager::exitSelectGroup(int groupId){
-    for(auto& [id,layer]:m_layers)for(auto& b:layer.buttons)if(b.groupId==groupId){
+void UILayerManager::exitSelectGroup(int groupId,int lid,int first,int last){
+    for(auto& [id,layer]:m_layers)for(auto& b:layer.buttons)if(b.groupId==groupId &&
+        (lid<0 || (id==lid && b.buttonId>=first && b.buttonId<=last))){
         // Retire controls without deleting the layer's already displayed pixels.
         b.registered=false;b.isHovered=false;b.isPressed=false;
     }
@@ -504,7 +535,7 @@ bool UILayerManager::handleMouseMotion(int mx, int my, AudioManager& audioMgr) {
                 // (Op 0x38 in title.rld) and must NOT be used for hover.
                 std::cout << "[*] [UILayerManager] Button " << btn.buttonId
                           << " hovered -> SFX 993 (cursor tick)" << std::endl;
-                audioMgr.playSfx(993, 0, 144, 144, 0);
+                if(m_hoverSound>=0)audioMgr.playSfx(m_hoverSound, 0, 144, 144, 0);
             } else if (!inside && btn.isHovered) {
                 btn.isHovered = false;
                 stateChanged = true;
@@ -605,7 +636,7 @@ void UILayerManager::render(SDL_Renderer* renderer,const std::set<int>* selected
             // both would apply antialiased coverage twice and leave a bright rim.
             std::vector<SDL_Rect> cuts;
             for(const auto& button:layer.buttons)
-                if(button.texture&&button.inheritsParentMask&&button.visibleDepth>=0)
+                if(button.texture&&button.replacesParentArea&&button.visibleDepth>=0)
                     cuts.push_back({button.offsetX,button.offsetY,button.width,button.height});
             if(cuts.empty()&&EngineConfig::instance().modernAnimation){
                 SDL_FRect precise{float(dstRect.x)+fraction.first,float(dstRect.y)+fraction.second,float(dstRect.w),float(dstRect.h)};

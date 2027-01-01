@@ -181,7 +181,7 @@ void SaveLoadMenu::rebuildButtons() {
         const auto* img = image(spec.path);
         if (!img || !img->texture || img->width % 3) return;
         m_buttons.push_back({id, {originX + spec.x + spec.dx*row, originY + spec.y + spec.dy*row,
-                                img->width/3, img->height}, enabled});
+                                img->width/((EngineConfig::instance().legacyRetouch && id>=d.rows && id<d.rows+d.pages)?6:3), img->height}, enabled});
     };
     for (int i = 0; i < d.rows; ++i) {
         const auto info = slot(i);
@@ -338,6 +338,10 @@ void SaveLoadMenu::render(SDL_Renderer* renderer) {
         const auto& spec = page ? d.pageButton : memo ? d.memoButton :
             button.id == 2*d.rows+d.pages ? d.exitButton : d.itemButton;
         auto* img = image(spec.path);
+        if (page && EngineConfig::instance().legacyRetouch) {
+            const int n=button.id-d.rows+1;
+            if (n>=1 && n<=8) img=image("res/g/sy/sl/page0"+std::to_string(n)+".gyu");
+        }
         if (!img || !img->texture) return;
         int frame = button.enabled && (button.id == m_hover || button.id == m_focus) ? 1 : 0;
         if ((page && button.id-d.rows == m_page) ||
@@ -346,7 +350,10 @@ void SaveLoadMenu::render(SDL_Renderer* renderer) {
             const auto info = slot(button.id-d.rows-d.pages);
             if (!info.known || !info.occupied) frame = 2;
         }
-        SDL_Rect src{frame*(img->width/3),0,img->width/3,img->height};
+        const bool pcPage=page && EngineConfig::instance().legacyRetouch;
+        const int cell=img->width/(pcPage?6:3);
+        if (pcPage && button.id-d.rows==m_page) frame=button.id==m_hover?4:3;
+        SDL_Rect src{frame*cell,0,cell,img->height};
         SDL_SetTextureAlphaMod(img->texture,Uint8(m_alpha*255));
         SDL_RenderCopy(renderer, img->texture, &src, &button.rect);
     };
